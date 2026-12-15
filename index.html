@@ -21,7 +21,8 @@
 <script defer src="./reproductor.js?v=7"></script>
 <script defer src="./ver.js?v=7"></script>
 <script defer src="./catalogo.js?v=7"></script>
-<script defer src="./visor.js?v=7"></script>
+<script defer src="./sesion.js?v=8"></script>
+<script defer src="./visor.js?v=8"></script>
 </head>
 <body>
 <header>
@@ -51,6 +52,10 @@
  <div role="alert" class="err"></div>
  </form>
  <div id="serviceInfo" role="status" hidden></div>
+ <div id="sessionActions" class="accessLinks" hidden>
+  <button type="button" id="resume" class="primary">Reintentar</button>
+  <button type="button" id="changeUser" class="secondary">Cambiar de cuenta</button>
+ </div>
  <div class="accessLinks"><a href="./muestras.html">Ver cortos de muestra</a><button class="install" data-install hidden>Instalar Sxmedia</button></div>
  </div>
 </section>

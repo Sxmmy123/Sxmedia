@@ -145,6 +145,53 @@ function startWorker(){
 }
 workerReady=startWorker()
 let pendingChannel=null,readyCheck=0,retryTimer
+let restoring=false,remembered=!!window.SxTab?.current()
+function forgetSession(){
+ remembered=false
+ return window.SxTab?.forget()
+}
+function sessionScreen(active,offline=false){
+ el('auth').hidden=active
+ $('#access .intro h1').textContent=active?'Continuar en Sxmedia':'Iniciar sesión'
+ $('#access .intro p').textContent=active?(offline?'No pudimos conectar con tu PC. Volveremos a intentarlo en 20 segundos.':'Recuperando tu sesión…'):'Entra con tu cuenta para continuar donde te quedaste.'
+ el('sessionActions').hidden=!offline
+}
+async function restoreSession(){
+ restoring=true
+ sessionScreen(true)
+ el('serviceInfo').hidden=true
+ statusText('Comprobando sesión…',false)
+ try{
+  const previous=await window.SxTab.read(serverKey)
+  if(!previous)throw Object.assign(Error(),{status:401})
+  const site=await directory()||await directory(true)
+  if(!site)throw Error()
+  channel={site,...previous}
+  const user=await request('session')
+  if(!user.member||user.canAdmin||!user.profile||user.profiles?.length!==1)throw Object.assign(Error(),{status:401})
+  attachPlayer(channel)
+  await showAccount(user)
+ }catch(e){
+  channel=attachedWorker=null
+  if([400,401,403].includes(e.status)){
+   forgetSession()
+   sessionScreen(false)
+   $('.err').textContent='Tu sesión terminó. Vuelve a iniciar sesión.'
+  }else{
+   statusText('Sin conexión',false)
+   sessionScreen(true,true)
+   retryAccess()
+  }
+ }finally{restoring=false}
+ if(!channel&&!remembered)accessReady()
+}
+el('resume').onclick=()=>accessReady()
+el('changeUser').onclick=()=>{
+ if(restoring)return
+ forgetSession()
+ sessionScreen(false)
+ accessReady()
+}
 function retryAccess(){
  clearTimeout(retryTimer)
  if(!channel)retryTimer=setTimeout(accessReady,20000)
@@ -157,10 +204,11 @@ function notAvailable(){
  retryAccess()
 }
 async function accessReady(){
- if(channel||el('enter').disabled)return
- if(document.hidden)return retryAccess()
+ if(restoring||channel||el('enter').disabled)return
  const tick=++readyCheck
  clearTimeout(retryTimer)
+ if(remembered)return restoreSession()
+ if(document.hidden)return retryAccess()
  try{
   const connection=await connectViewer()
   if(tick!==readyCheck||channel||el('enter').disabled)return
@@ -172,28 +220,35 @@ async function accessReady(){
  }
 }
 window.addEventListener('online',accessReady)
-window.addEventListener('offline',()=>{if(!channel)notAvailable()})
+window.addEventListener('offline',()=>{if(!channel&&!remembered)notAvailable()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!channel&&(!pendingChannel||Date.now()-pendingChannel.time>50000))accessReady()})
 async function request(path,body){
  if(!channel)throw Error('Inicia sesión para continuar.')
+ const active=channel
+ function failure(status,message){
+  if(status===401&&path!=='login'&&path!=='logout'&&!restoring&&channel===active){
+   forgetSession()
+   channel=null
+   location.reload()
+  }
+  return Object.assign(Error(message),{status})
+ }
  let r
  try{
   r=await SxCanal.request(channel,path==='scan'?'library':path,body,null,false,AbortSignal.timeout(path==='library'?90000:25000))
  }catch(err){
-  if(err.status===401&&path!=='login')location.reload()
-  throw Error(err.status===400?'Usa una cuenta de espectador.':'Se perdió la conexión con el servidor. Vuelve a intentarlo.')
+  throw failure(err.status,err.status===400?'Usa una cuenta de espectador.':'Se perdió la conexión con el servidor. Vuelve a intentarlo.')
  }
  const data=await r.json()
  if(!r.ok){
-  if(r.status===401&&path!=='login')location.reload()
-  throw Error(data.error||'El servidor no pudo completar la operación.')
+  throw failure(r.status,data.error||'El servidor no pudo completar la operación.')
  }
  return data
 }
 async function enter(e){
  e.preventDefault()
  const login=el('auth'),btn=el('enter'),msg=document.querySelector('.err')
- if(btn.disabled)return
+ if(btn.disabled||restoring||remembered||channel)return
  const {username,password}=Object.fromEntries(new FormData(login))
  if(!username.trim()||/^(admin|casa|invitado)$/i.test(username.trim())||password.length<10){
   msg.textContent='Esta página es para espectadores con una contraseña de al menos 10 caracteres. Para administrar cuentas, abre el panel de Sxmedia en la PC del servidor.'
@@ -219,8 +274,11 @@ async function enter(e){
   btn.textContent='Cargando películas…'
   el('serviceInfo').textContent='Sesión iniciada. Estamos cargando tu catálogo.'
   el('serviceInfo').hidden=false
+  remembered=!!await window.SxTab?.save(channel,serverKey)
   await showAccount(user)
+  if(!remembered)notice('El navegador no permite conservar la sesión al recargar.')
  }catch(err){
+  forgetSession()
   if(channel)SxCanal.request(channel,'logout',{}).then(r=>r.body?.cancel()).catch(()=>{})
   channel=null
   attachedWorker=null
@@ -262,7 +320,8 @@ function profiles(){
  installButtons()
  $('#logout').onclick=async()=>{
   $('#logout').disabled=true
-  try{await request('logout',{})}catch{}
+  const cleared=forgetSession()
+  try{await Promise.all([cleared,request('logout',{})])}catch{}
   channel=null;location.replace('./')
  }
 }
@@ -270,7 +329,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&channel)location.reload()
 
 async function load(force=false){
  const data=await request('library')
- if(session.profile!==data.profile){location.reload();return}
+ if(session.profile!==data.profile)throw Object.assign(Error('El perfil cambió. Vuelve a iniciar sesión.'),{status:401})
  items=data.items;scanErrors=data.errors
  setupCatalog()
  catalog.load(items,!force)
