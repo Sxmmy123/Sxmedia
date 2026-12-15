@@ -1,83 +1,69 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#090b11">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-  <title>Sxmedia · Sala de cine</title>
-  <meta name="description" content="Mira cuatro cortos animados, guarda tus favoritos y descubre nuevos paisajes en Sxmedia.">
-  <link rel="icon" href="./logo.svg">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="preload" as="image" href="./cortos/Orbita.jpg">
-  <link rel="stylesheet" href="./estilo.css">
-  <script src="./sala.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090a10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SxMedia">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>SxMedia · Cine en casa</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="./visor.css">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://127.0.0.1:8098 https://*.lhr.life https://*.localhost.run; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<script defer src="./conexion.js"></script>
+<script defer src="./visor.js"></script>
 </head>
 <body>
-  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
-    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 5a2 2 0 0 1 3-1.72l13 7a1.95 1.95 0 0 1 0 3.44l-13 7A2 2 0 0 1 5 19Z"/></symbol>
-    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
-    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
-    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
-    <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-    <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
-    <symbol id="device" viewBox="0 0 24 24"><path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 7v9m-4-4 4 4 4-4"/></symbol>
-    <symbol id="share" viewBox="0 0 24 24"><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8m-7 4V3m-4 4 4-4 4 4"/></symbol>
-  </svg>
-  <header>
-    <a class="logo" href="./" aria-label="Sxmedia, inicio"><img src="logo.svg" alt="">Sx<span>media</span></a>
-    <nav aria-label="Catálogo">
-      <button id="home" aria-pressed="true">Inicio</button>
-      <button id="saved" aria-pressed="false">Mi lista</button>
-    </nav>
-    <button id="install" class="install" aria-label="Instalar Sxmedia"><svg><use href="#device"/></svg><span>Instalar</span></button>
-    <button id="private" class="glass"><svg><use href="#lock"/></svg>Acceso privado</button>
-  </header>
-  <main>
-    <section class="hero" aria-labelledby="title">
-      <img id="cover" src="./cortos/Orbita.jpg" fetchpriority="high" alt="">
-      <div class="fade"></div>
-      <div class="feature">
-        <div class="eyebrow"><i></i>Corto destacado</div>
-        <div aria-live="polite" aria-atomic="true">
-          <h1 id="title">Órbita</h1>
-          <div class="meta"><span id="genre">Ciencia ficción</span><b>·</b>12 s<b>·</b>Sin diálogo</div>
-          <p id="description">En un mundo lejano, un viajero solitario espera el amanecer desde la cima de una montaña.</p>
-        </div>
-        <div class="actions">
-          <button class="bright" id="watch"><svg><use href="#play"/></svg>Reproducir</button>
-          <button id="favorite" class="glass" aria-pressed="false"><svg><use href="#plus"/></svg>Mi lista</button>
-        </div>
-      </div>
-      <div class="rotator">
-        <span id="position">01 / 04</span>
-        <button id="previous" class="glass round" aria-label="Destacado anterior"><svg><use href="#left"/></svg></button>
-        <button id="next" class="glass round" aria-label="Siguiente destacado"><svg><use href="#right"/></svg></button>
-      </div>
-    </section>
-    <section class="collection" aria-labelledby="section-name">
-      <div class="heading"><h2 id="section-name">Cortos de muestra</h2><span id="count"></span></div>
-      <div id="grid"></div>
-      <div id="empty" hidden><h3>Tu lista está vacía</h3><p>Usa el botón + en un corto para guardarlo en este dispositivo.</p><button id="browse" class="glass">Ver cortos</button></div>
-      <noscript>Activa JavaScript en tu navegador para reproducir los cortos.</noscript>
-    </section>
-  </main>
-  <footer><span>Sxmedia</span><button id="copy"><svg><use href="#share"/></svg>Compartir página</button></footer>
-  <dialog id="player" aria-labelledby="playing">
-    <div class="bar"><h2 id="playing">Reproduciendo</h2><button class="round" data-dismiss aria-label="Cerrar reproductor"><svg><use href="#close"/></svg></button></div>
-    <video id="screen" controls playsinline preload="none"></video>
-    <p id="videoError" hidden>No se pudo cargar el corto. Revisa la conexión y vuelve a intentarlo.</p>
-    <div class="bar below"><button id="copyMovie"><svg><use href="#share"/></svg>Compartir</button><button id="playNext">Siguiente corto<svg><use href="#right"/></svg></button></div>
-  </dialog>
-  <dialog id="info" aria-labelledby="infoTitle">
-    <div class="bar"><h2 id="infoTitle"></h2><button class="round" data-dismiss aria-label="Cerrar"><svg><use href="#close"/></svg></button></div>
-    <p id="infoText"></p>
-    <input id="shareAddress" readonly hidden aria-label="Enlace para compartir">
-    <a id="goPrivate" class="bright" rel="noopener noreferrer" hidden>Ir al servidor</a>
-  </dialog>
-  <div id="notice" role="status" hidden></div>
-</body>
-</html>
+<header>
+<button id="brand" aria-label="SxMedia, inicio"><img src="./logo.svg" alt="">Sx<span>media</span></button>
+<nav hidden aria-label="Catálogo">
+<button data-page="inicio" aria-current="page">Inicio</button>
+<button data-page="pelicula">Películas</button>
+<button data-page="serie">Series</button>
+<button data-page="lista">Mi lista</button>
+</nav>
+<div class="tools" hidden>
+<button id="search" title="Buscar" aria-label="Buscar" class="icon"></button>
+
+<button id="account" aria-label="Mi cuenta"></button>
+</div>
+<span class="status"><i></i><span>Comprobando acceso…</span></span>
+</header>
+
+<section id="access">
+ <div class="intro">
+ <div class="label">Biblioteca privada</div>
+ <h1>Iniciar sesión</h1>
+ <p>Entra con tu cuenta de espectador para ver las películas y continuar donde te quedaste.</p>
+ <form id="auth" method="post">
+ <label>Usuario o correo<input name="username" autocomplete="username" autocapitalize="none" maxlength="254" spellcheck="false" required placeholder="Tu usuario o correo"></label>
+ <label>Contraseña<span class="secret"><input id="passcode" type="password" required maxlength="256" autocomplete="current-password" name="password" placeholder="Tu contraseña"><button id="reveal" type="button" aria-label="Mostrar contraseña">Mostrar</button></span></label>
+ <button class="primary" type="submit" id="enter" disabled>Iniciar sesión</button>
+ <div role="alert" class="err"></div>
+ </form>
+ <div id="offlineInfo" hidden></div>
+ <div class="accessLinks"><a href="./muestras.html">Ver cortos de muestra</a><button class="install" data-install hidden>Instalar Sxmedia</button></div>
+ <a class="here" href="http://127.0.0.1:8096/">Abrir el catálogo en la PC del servidor ↗</a>
+ </div>
+</section>
+<main hidden>
+ <div id="searchbar" hidden><input id="query" type="search" placeholder="Busca una película o una serie" aria-label="Buscar en mi catálogo" maxlength="100"><button class="icon" aria-label="Cerrar búsqueda" id="closeQuery"></button></div>
+ <section id="hero" aria-label="Destacados"></section>
+ <div id="rows"></div>
+ <footer><span class="status"><i></i><span></span></span><button class="install" data-install hidden>Instalar SxMedia</button><button id="update">Actualizar catálogo</button></footer>
+</main>
+<dialog id="modal"><div id="contents"></div><button class="icon dismiss" aria-label="Cerrar ventana"></button></dialog>
+<dialog id="player">
+ <video playsinline controls preload="metadata" controlslist="nodownload"></video>
+ <div class="top"><button class="icon back" aria-label="Volver al catálogo"></button><span id="now"></span><button id="compat" class="secondary" hidden>Modo compatible</button></div>
+ <div id="playerror" hidden><h2>Este video no se puede reproducir</h2><p>Revisa que el archivo siga en la carpeta y que tu navegador admita su formato. Prueba con MP4 de video H.264 y audio AAC.</p><button class="secondary back">Volver al catálogo</button></div>
+ <button id="next" class="primary" hidden>Siguiente episodio</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Activa JavaScript en el navegador para usar SxMedia.</noscript>
+</body></html>

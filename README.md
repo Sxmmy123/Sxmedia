@@ -1,15 +1,9 @@
 # Sxmedia
 
-[Ver Sxmedia](https://sxmmy123.github.io/Sxmedia/)
+[Iniciar sesión](https://sxmmy123.github.io/Sxmedia/) · [Ver cortos de muestra](https://sxmmy123.github.io/Sxmedia/muestras.html)
 
-Una sala de cine para el navegador con cuatro cortos animados de muestra. Cada corto dura doce segundos y se reproduce sin sonido. Puedes instalar la aplicación, compartir un corto y guardar favoritos en el dispositivo.
+Sxmedia permite buscar películas, reproducirlas, guardar favoritos y continuar viendo desde una cuenta de espectador. El administrador crea las cuentas en la PC del servidor. La administración se mantiene en esa PC.
 
-## Publicación
+El sitio de GitHub Pages contiene el visor, la identidad pública del servidor y cuatro cortos de muestra. El catálogo, las cuentas, las contraseñas y los archivos de video privados permanecen en la PC. La aplicación comprueba la identidad del servidor antes de enviar el inicio de sesión. Las claves de sesión se conservan en memoria. Cuando se cierra o recarga la página hay que volver a iniciar sesión.
 
-GitHub Pages sirve los archivos de la raíz de la rama `main`. Todas las rutas son relativas al proyecto. Para probarlo en tu equipo, utiliza un servidor HTTP local.
-
-## Biblioteca privada
-
-Las cuentas, la administración y las películas permanecen en el servidor privado. La página solo ofrece el acceso si el propietario configura un servidor HTTPS operativo y protegido. En el archivo público `servidor.json`, el campo `url` admite el origen HTTPS sin parámetros. El campo `caduca` admite una fecha ISO con zona horaria o `null` para una dirección estable. Deja ambos valores en `null` mientras el acceso esté desactivado.
-
-Comparte las invitaciones de corta duración directamente con sus destinatarios. Mantén las contraseñas, los códigos de acceso, los datos de usuarios y los archivos privados fuera del repositorio. La autorización y la caducidad de las sesiones se controlan en el servidor.
+El visor necesita un navegador actualizado con soporte para service workers. Si la página indica modo local, el servidor solo está disponible en la PC de origen. Para ver contenido desde otra red se necesita una dirección HTTPS activa configurada en servidor.json. El archivo solo admite una dirección pública sin contraseñas o códigos de acceso. La PWA mantiene fuera de su caché el catálogo y las películas protegidas.

@@ -109,33 +109,9 @@ function explain(title,body){
  find('goPrivate').removeAttribute('href')
  if(!info.open)info.showModal()
 }
-async function openPrivate(){
- explain('Biblioteca privada','Consultando el acceso del servidor…')
- let config
- try{
-  const r=await fetch('./servidor.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6500)})
-  if(!r.ok)throw Error()
-  config=await r.json()
- }catch{
-  if(info.open)find('infoText').textContent='No se pudo comprobar la conexión. Vuelve a intentarlo cuando tengas Internet.'
-  return
- }
- if(!info.open||find('infoTitle').textContent!=='Biblioteca privada')return
- let url
- try{
-  url=new URL(config.url)
-  if(url.protocol!=='https:'||url.username||url.password||url.href!==url.origin+'/'||url.hostname===location.hostname)throw Error()
-  if(config.caduca!==null&&!(Date.parse(config.caduca)>Date.now()))throw Error()
- }catch{
-  find('infoText').textContent='El administrador aún no ha conectado la biblioteca a esta página. Si recibiste una invitación temporal, abre el enlace que te enviaron y usa allí la clave temporal. Los cortos de muestra están disponibles aquí.'
-  return
- }
- find('infoText').textContent='Vas a entrar en '+url.host+'. Usa tu cuenta de espectador en ese servidor.'
- find('goPrivate').href=url.href
- find('goPrivate').hidden=false
-}
+function openPrivate(){location.assign('./')}
 async function share(movie){
- const url=new URL('./',location.href)
+ const url=new URL(movie?'./muestras.html':'./',location.href)
  if(movie)url.hash='ver/'+movie.id
  const title=movie?movie.title+' · Sxmedia':'Sxmedia'
  if(navigator.share){
