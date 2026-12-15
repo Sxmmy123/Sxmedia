@@ -86,9 +86,8 @@ async function directory(latest=false){
   if(!response.ok)return ''
   const c=await response.json()
   if(!c.url||c.caduca&&!(Date.parse(c.caduca)>Date.now()))return ''
-  const target=new URL(c.url)
-  if(!/^https:\/\/[a-z0-9-]+\.((?:app\.)?lhr\.life|localhost\.run)$/.test(target.origin)||target.href!==target.origin+'/')return ''
-  return target.origin
+  if(typeof c.url!=='string'||!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2}ts\.net$/.test(c.url))return ''
+  return c.url
  }catch{return ''}
 }
 async function connectViewer(prepared){
@@ -158,7 +157,7 @@ function notAvailable(){
  pendingChannel=null
  statusText('Sin conexión',false)
  el('serviceInfo').hidden=false
- el('serviceInfo').textContent='El servidor de Sxmedia no responde. Reintentaremos la conexión en 20 segundos.'
+ el('serviceInfo').textContent='La biblioteca está sin conexión. Todavía no se comprobó tu contraseña. Volveremos a intentarlo en 20 segundos.'
  retryAccess()
 }
 async function accessReady(){
