@@ -17,25 +17,32 @@ self.addEventListener('message',event=>{
   event.ports[0]?.postMessage(true)
  }
 })
-async function credentials(event,id){
+async function credentials(event,id,expired){
  const source=await self.clients.get(event.clientId||tabs.get(id)||'unknown')
  if(!owns(source))throw Error('Abre Sxmedia.')
  return await new Promise((resolve,reject)=>{
   const ports=new MessageChannel()
-  const timer=setTimeout(()=>{ports.port1.close();reject(Error('Vuelve a iniciar sesión.'))},5000)
+  const timer=setTimeout(()=>{ports.port1.close();reject(Error('Vuelve a iniciar sesión.'))},expired?55000:5000)
   ports.port1.onmessage=({data})=>{
    clearTimeout(timer);ports.port1.close()
-   if(data?.id===id)resolve(data)
+   if(data?.id===id)resolve(data.renewed||data)
    else reject(Error('Sin sesión'))
   }
-  source.postMessage({type:'sx-keys',id},[ports.port2])
+  source.postMessage({type:'sx-keys',id,expired},[ports.port2])
  })
 }
 async function movie(e,id,file){
  try{
   const s=await credentials(e,id)
   const req=e.request
-  return await SxCanal.request(s,file,null,req.headers.get('range'),req.method==='HEAD',req.signal)
+  const load=channel=>SxCanal.request(channel,file,null,req.headers.get('range'),req.method==='HEAD',req.signal)
+  try{
+   const response=await load(s)
+   if(response.status!==401)return response
+   await response.body?.cancel()
+  }catch(error){if(error.status!==401)throw error}
+  if(req.signal?.aborted)throw Error()
+  return await load(await credentials(e,id,s.id))
  }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}})}
 }
 self.addEventListener('fetch',event=>{

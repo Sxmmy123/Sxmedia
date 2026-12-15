@@ -1,18 +1,15 @@
 'use strict'
-// La pestaña conserva el identificador del canal y un índice aleatorio.
-// IndexedDB permite guardar sus CryptoKey sin exportarlas, sin identificación
-// del canal y sin la contraseña. Solo el servidor decide si siguen vigentes.
-window.SxTab=(()=>{
- const slot='sxmedia.viewer.tab.v1'
+// El acceso se vincula a este navegador. La clave privada no se exporta y
+// cada conexión necesita una firma distinta. localStorage solo señala qué
+// registro de IndexedDB está activo y avisa del cierre a las otras pestañas.
+window.SxDevice=(()=>{
+ const slot='sxmedia.viewer.device.v1'
+ const encode=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer)))
  function current(){
   try{
-   const value=sessionStorage.getItem(slot)
-   if(/^[a-f0-9]{40}:[a-f0-9]{40}$/.test(value)){
-    const [id,index]=value.split(':')
-    return {id,index}
-   }
-  }catch{}
-  return null
+   const ref=localStorage.getItem(slot)
+   return /^device-[a-f0-9]{40}$/.test(ref)?ref:null
+  }catch{return null}
  }
  function database(action){
   return new Promise((resolve,reject)=>{
@@ -49,27 +46,37 @@ window.SxTab=(()=>{
    }
   })
  }
- function forget(){
-  const ref=current()
-  try{sessionStorage.removeItem(slot)}catch{}
-  if(ref)return database(store=>store.delete(ref.index)).catch(()=>{})
+ async function forget(ref){
+  if(!ref)return
+  try{if(current()===ref)localStorage.removeItem(slot)}catch{}
+  await database(store=>store.delete(ref)).catch(()=>{})
  }
- async function save(channel,pin){
+ async function read(ref,pin){
+  if(!ref||ref!==current())return null
+  const device=await database(store=>store.get(ref))
+  if(!device||device.pin!==pin||!device.key||device.key.extractable||!device.publicKey)return null
+  return device
+ }
+ async function proof(device,action,channel){
+  const input=new TextEncoder().encode(['sxmedia-device-v1',action,channel.id].join('|'))
+  const signature=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},device.key,input)
+  return {publicKey:device.publicKey,signature:encode(signature)}
+ }
+ async function save(channel,pin,send){
+  const ref='device-'+Array.from(crypto.getRandomValues(new Uint8Array(20)),v=>v.toString(16).padStart(2,'0')).join('')
   try{
-   const {id,from,to}=channel
-   const index=Array.from(crypto.getRandomValues(new Uint8Array(20)),v=>v.toString(16).padStart(2,'0')).join('')
-   const until=Date.now()+12*3600000
-   await database(store=>store.put({pin,from,to,until},index))
-   sessionStorage.setItem(slot,id+':'+index)
-   return true
-  }catch{return false}
+   const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify'])
+   const publicKey=encode(await crypto.subtle.exportKey('raw',pair.publicKey))
+   const device={pin,publicKey,key:pair.privateKey}
+   await database(store=>store.put(device,ref))
+   const saved=await send(channel,'remember',await proof(device,'remember',channel))
+   if(!saved.ok)throw Error()
+   localStorage.setItem(slot,ref)
+   return ref
+  }catch{
+   await forget(ref)
+   return null
+  }
  }
- async function read(pin){
-  const ref=current()
-  if(!ref)return null
-  const pair=await database(store=>store.get(ref.index))
-  if(!pair||pair.pin!==pin||pair.until<=Date.now()||!pair.from||!pair.to)return null
-  return {id:ref.id,from:pair.from,to:pair.to}
- }
- return {current,save,read,forget}
+ return {slot,current,save,read,proof,forget}
 })()
