@@ -86,7 +86,7 @@ async function directory(){
   const c=await response.json()
   if(!c.url||c.caduca&&!(Date.parse(c.caduca)>Date.now()))return ''
   const target=new URL(c.url)
-  if(!/^https:\/\/[a-z0-9-]+\.(lhr\.life|localhost\.run)$/.test(target.origin)||target.href!==target.origin+'/')return ''
+  if(!/^https:\/\/[a-z0-9-]+\.((?:app\.)?lhr\.life|localhost\.run)$/.test(target.origin)||target.href!==target.origin+'/')return ''
   return target.origin
  }catch{return ''}
 }
