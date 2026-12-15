@@ -1,5 +1,5 @@
 'use strict'
-importScripts('./conexion.js')
+importScripts('./conexion.js?v=5')
 const root=self.registration.scope
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

@@ -30,8 +30,15 @@ globalThis.SxCanal=(()=>{
   return {site,id,from:await key('request','encrypt'),to:await key('response','decrypt')}
  }
  async function request(s,path,body,range,head,signal){
+  try{return await receive(s,path,body,range,head,signal)}
+  catch(e){
+   if(signal?.aborted||e.name!=='TypeError'||!(/^(?:video|cover|sub)\//.test(path)||path==='library'))throw e
+   return receive(s,path,body,range,head,signal)
+  }
+ }
+ async function receive(s,path,body,range,head,signal){
   const iv=random(12),nonce=hex(iv),op=s.id+':'+nonce
-  const plain=utf.encode(JSON.stringify({path,body,range,head}))
+  const plain=utf.encode(JSON.stringify({path,body,range,head,gzip:path==='library'&&typeof DecompressionStream==='function'}))
   const msg=asBase64(await subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(op)},s.from,plain))
   const reply=await post(s.site,'play',{id:s.id,nonce,msg},signal)
   if(!reply.headers.get('Content-Type')?.includes('application/octet-stream')){await reply.body?.cancel();throw Error(error)}
@@ -74,7 +81,10 @@ globalThis.SxCanal=(()=>{
     },
     cancel(){return input.cancel()}
    })
-   return new Response(stream,{status:meta.status,headers})
+   const compressed=headers.get('X-Sx-Compression')==='gzip'&&path==='library'
+   headers.delete('X-Sx-Compression')
+   const decoded=compressed?stream.pipeThrough(new DecompressionStream('gzip')):stream
+   return new Response(decoded,{status:meta.status,headers})
   }catch(e){await input.cancel().catch(()=>{});throw e}
  }
  return {open,request}
