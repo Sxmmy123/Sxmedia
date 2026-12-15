@@ -1,9 +1,9 @@
 # Sxmedia
 
-[Iniciar sesión](https://sxmmy123.github.io/Sxmedia/) · [Ver cortos de muestra](https://sxmmy123.github.io/Sxmedia/muestras.html)
+[Iniciar sesión](https://sxmmy123.github.io/Sxmedia/)
 
-Sxmedia permite buscar películas, reproducirlas, guardar favoritos y continuar viendo desde una cuenta de espectador. El administrador crea las cuentas en la PC del servidor. La administración se mantiene en esa PC.
+La web funciona por Internet en todos los dispositivos. Requiere una cuenta de espectador para acceder a la biblioteca, buscar películas y guardar favoritos. El usuario y la contraseña se comprueban en el servidor que aloja la biblioteca.
 
-El sitio de GitHub Pages contiene el visor, la identidad pública del servidor y cuatro cortos de muestra. El catálogo, las cuentas, las contraseñas y los archivos de video privados permanecen en la PC. La aplicación comprueba la identidad del servidor antes de enviar el inicio de sesión. Las claves de sesión se conservan en memoria. Cuando se cierra o recarga la página hay que volver a iniciar sesión.
+La aplicación utiliza únicamente un destino HTTPS con identidad verificada. Si el servidor deja de responder, muestra el estado de la conexión e intenta volver a conectarse. El reproductor usa un service worker para transmitir el video cifrado. La aplicación necesita conexión a Internet incluso cuando está instalada.
 
-El visor necesita un navegador actualizado con soporte para service workers. Si la página indica modo local, el servidor solo está disponible en la PC de origen. Para ver contenido desde otra red se necesita una dirección HTTPS activa configurada en servidor.json. El archivo solo admite una dirección pública sin contraseñas o códigos de acceso. La PWA mantiene fuera de su caché el catálogo y las películas protegidas.
+GitHub Pages contiene la interfaz y los cortos de muestra. Las cuentas, la clave privada y las películas permanecen en el servidor. La administración de discos y de cuentas está separada del catálogo público.

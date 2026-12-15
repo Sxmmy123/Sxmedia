@@ -1,16 +1,9 @@
 'use strict'
 importScripts('./conexion.js')
-const version='sxmedia-public-v3'
 const root=self.registration.scope
-const files=['./','./index.html','./visor.css','./visor.js','./conexion.js','./muestras.html','./estilo.css','./sala.js','./manifest.webmanifest','./logo.svg','./icon-192.png','./icon-512.png','./maskable-512.png','./apple-touch-icon.png',...['Orbita','Bosque','Marea','Eclipse'].map(x=>'./cortos/'+x+'.jpg')]
-const allowed=new Set(files.map(f=>new URL(f,root).href))
-self.addEventListener('install',e=>e.waitUntil((async()=>{
- const cache=await caches.open(version)
- await Promise.allSettled([...allowed].map(url=>cache.add(new Request(url,{cache:'reload',credentials:'omit'}))))
- await self.skipWaiting()
-})()))
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith('sxmedia-public-')&&key!==version)await caches.delete(key)
+ for(const k of await caches.keys())if(k.startsWith('sxmedia-public-'))await caches.delete(k)
  await self.clients.claim()
 })()))
 const tabs=new Map()
@@ -54,13 +47,4 @@ self.addEventListener('fetch',event=>{
   event.respondWith(m&&['GET','HEAD'].includes(req.method)?movie(event,m[1],m[2]):new Response(null,{status:404}))
   return
  }
- if(req.method!=='GET'||!allowed.has(req.url)||req.headers.has('range'))return
- event.respondWith((async()=>{
-  const cache=await caches.open(version)
-  try{
-   const response=await fetch(req)
-   if(response.status===200&&!response.redirected)await cache.put(req,response.clone())
-   return response
-  }catch{return (await cache.match(req))||Response.error()}
- })())
 })

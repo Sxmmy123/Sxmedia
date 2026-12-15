@@ -52,7 +52,7 @@ async function installApp(){
   :android?'Abre el menú de Chrome y toca <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>.'
    :'En Chrome o Edge, pulsa el icono de instalación en la barra de direcciones o busca <b>Instalar SxMedia</b> en el menú. En Safari para Mac, usa <b>Archivo → Añadir al Dock</b>.'
  const text=window.isSecureContext?steps:'Abre el enlace HTTPS de SxMedia en el dispositivo donde quieras instalarla. La dirección HTTP de la red de casa solo permite usar el navegador.'
- showModal('<img class="appIcon" src="./icon-192.png" alt=""><h2>Instalar SxMedia</h2><p>'+text+'</p><p>Puedes seguir viendo videos desde el navegador. Para reproducirlos, tu PC debe estar encendida y conectada.</p>')
+ showModal('<img class="appIcon" src="./icon-192.png" alt=""><h2>Instalar SxMedia</h2><p>'+text+'</p><p>Puedes seguir viendo videos desde el navegador. Necesitas conexión a Internet para reproducirlos.</p>')
 }
 const pages={pelicula:'Películas',serie:'Series',lista:'Mi lista'}
 const fold=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -72,7 +72,6 @@ function notice(text){
 
 'use strict'
 const serverKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhbJxOiGdPXC1afn4SaqZM3vNRK/ebdvFvz40saEskwrHcJsqu4hSJDs6Ra+hPr6gsRVZ4mIP6Ysa17Pw5htkEQ=='
-const localAddress='http://127.0.0.1:8098'
 const el=id=>document.getElementById(id)
 let channel=null
 function mediaAddress(path){return './media/'+channel.id+'/'+path}
@@ -120,15 +119,38 @@ function startWorker(){
  })().catch(()=>false)
 }
 workerReady=startWorker()
+let pendingChannel=null,readyCheck=0,retryTimer
+function retryAccess(){
+ clearTimeout(retryTimer)
+ if(!channel)retryTimer=setTimeout(accessReady,20000)
+}
+function notAvailable(){
+ pendingChannel=null
+ statusText('Sin conexión',false)
+ el('serviceInfo').hidden=false
+ el('serviceInfo').textContent='No se pudo conectar con Sxmedia. Volveremos a intentarlo automáticamente.'
+ retryAccess()
+}
 async function accessReady(){
- const target=await directory()
  if(channel||el('enter').disabled)return
- statusText(target?'Acceso por Internet':'Modo local',false)
- if(!target){
-  el('offlineInfo').hidden=false
-  el('offlineInfo').textContent='El servidor está en modo local. Solo podrás iniciar sesión desde la PC que guarda las películas.'
+ if(document.hidden)return retryAccess()
+ const tick=++readyCheck
+ clearTimeout(retryTimer)
+ try{
+  const address=await directory()
+  if(!address)throw Error()
+  const session=await SxCanal.open(address,serverKey)
+  if(tick!==readyCheck||channel||el('enter').disabled)return
+  pendingChannel={address,session,time:Date.now()}
+  el('serviceInfo').hidden=true
+  statusText('En línea',true)
+ }catch{
+  if(tick===readyCheck&&!channel&&!el('enter').disabled)notAvailable()
  }
 }
+window.addEventListener('online',accessReady)
+window.addEventListener('offline',()=>{if(!channel)notAvailable()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!channel&&(!pendingChannel||Date.now()-pendingChannel.time>50000))accessReady()})
 async function request(path,body){
  if(!channel)throw Error('Inicia sesión para continuar.')
  let r
@@ -151,15 +173,23 @@ async function enter(e){
  if(btn.disabled)return
  const {username,password}=Object.fromEntries(new FormData(login))
  if(!username.trim()||/^(admin|casa|invitado)$/i.test(username.trim())||password.length<10){
-  msg.textContent='Usa tu cuenta de espectador y su contraseña de al menos 10 caracteres. La cuenta de administrador funciona en el panel de la PC.'
+  msg.textContent='Ingresa con la cuenta de espectador que te dio el administrador. La contraseña debe tener al menos 10 caracteres.'
   return
  }
  btn.disabled=true;msg.textContent='';btn.textContent='Conectando…'
- let address
+ let address,authenticatedServer=false
+ ++readyCheck
+ clearTimeout(retryTimer)
  try{
-  address=await directory()||localAddress
+  address=await directory()
+  if(!address)throw Error('Servidor no disponible.')
+  el('serviceInfo').hidden=true
   if(!await Promise.race([workerReady,new Promise(r=>setTimeout(()=>r(false),10000))]))throw Error('Activa los datos de sitios en el navegador y recarga la página para usar el reproductor.')
-  channel=await SxCanal.open(address,serverKey)
+  const prepared=pendingChannel
+  pendingChannel=null
+  channel=prepared?.address===address&&Date.now()-prepared.time<45000?prepared.session:await SxCanal.open(address,serverKey)
+  authenticatedServer=true
+  statusText('En línea',true)
   btn.textContent='Iniciando sesión…'
   const user=await request('login',{username:username.trim(),password})
   if(!user.member||user.canAdmin)throw Error('Se necesita una cuenta de espectador.')
@@ -170,10 +200,9 @@ async function enter(e){
  }catch(err){
   if(channel)SxCanal.request(channel,'logout',{}).then(r=>r.body?.cancel()).catch(()=>{})
   channel=null
-  const reason=err.name==='AbortError'||err.name==='TypeError'||err.name==='TimeoutError'
-  msg.textContent=reason?(address===localAddress?'La PC no responde. Si estás en ella, permite la conexión local en tu navegador o abre el catálogo local.':'La PC del servidor no responde. Vuelve a intentarlo.'):(err.message||'No se pudo completar el inicio de sesión.')
-  el('offlineInfo').hidden=address!==localAddress
-  statusText(address===localAddress?'Modo local':'Acceso por Internet',false)
+  const disconnected=!address||['AbortError','TypeError','TimeoutError','NetworkError'].includes(err.name)
+  if(disconnected){notAvailable();msg.textContent=''}
+  else{msg.textContent=err.message||'No se pudo iniciar sesión.';if(!authenticatedServer)notAvailable()}
  }finally{btn.disabled=false;btn.textContent='Iniciar sesión'}
 }
 

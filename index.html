@@ -12,11 +12,11 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="./visor.css">
+<link rel="stylesheet" href="./visor.css?v=4">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://127.0.0.1:8098 https://*.lhr.life https://*.localhost.run; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.lhr.life https://*.localhost.run; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
 <script defer src="./conexion.js"></script>
-<script defer src="./visor.js"></script>
+<script defer src="./visor.js?v=4"></script>
 </head>
 <body>
 <header>
@@ -46,9 +46,8 @@
  <button class="primary" type="submit" id="enter" disabled>Iniciar sesión</button>
  <div role="alert" class="err"></div>
  </form>
- <div id="offlineInfo" hidden></div>
+ <div id="serviceInfo" role="status" hidden></div>
  <div class="accessLinks"><a href="./muestras.html">Ver cortos de muestra</a><button class="install" data-install hidden>Instalar Sxmedia</button></div>
- <a class="here" href="http://127.0.0.1:8096/">Abrir el catálogo en la PC del servidor ↗</a>
  </div>
 </section>
 <main hidden>

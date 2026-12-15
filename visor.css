@@ -205,10 +205,9 @@ body:has(main.lost){background:radial-gradient(ellipse at top right,#422434,tran
 #auth #enter:hover{background:#ff8877}
 #auth #enter:disabled{cursor:wait;opacity:.7}
 #auth .err:empty{display:none}
-#offlineInfo{color:#ffd0bf;font-size:.87rem;line-height:1.55;margin-top:15px;max-width:405px}
+#serviceInfo{color:#ffd0bf;font-size:.87rem;line-height:1.55;margin-top:15px;max-width:405px}
 .accessLinks{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:405px;gap:12px;margin-top:20px;font-size:14px}
 .accessLinks a{color:#fff;text-decoration:underline;text-underline-offset:4px}
 #access .accessLinks button.install{margin:0;font-size:14px;padding:7px 0}
-#access .here{display:inline-block;font-size:.8rem;color:#c0c1d3;margin-top:1.25rem}
 .status i.down{background:#e6a06f;box-shadow:none}
-@media(max-width:680px){#access{padding:clamp(160px,24vh,250px) 6% 30px}#access h1{font-size:40px}#access .intro p{font-size:15px}.status{font-size:12px}.intro{margin:0 auto}.here{line-height:1.4}}
+@media(max-width:680px){#access{padding:clamp(160px,24vh,250px) 6% 30px}#access h1{font-size:40px}#access .intro p{font-size:15px}.status{font-size:12px}.intro{margin:0 auto}}
