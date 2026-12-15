@@ -10,6 +10,16 @@ const shelf='sxmedia.pages.favoritos.1'
 const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 const player=find('player'),screenVideo=find('screen'),info=find('info')
 let featured=0,playing=0,favoritesOnly=false,noticeTimer,installPrompt
+const playNext=()=>play(playing+1)
+const controls=window.SxPlayer?.create({player,video:screenVideo,onNext:playNext})
+if(controls){
+ const advance=player.querySelector('[data-sx="next"]')
+ advance.title='Siguiente corto'
+ advance.setAttribute('aria-label',advance.title)
+}else{
+ for(const b of player.querySelectorAll('.back'))b.onclick=()=>player.close()
+ find('next').onclick=playNext
+}
 let favorites=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem(shelf))
@@ -83,17 +93,26 @@ function choosePage(saved){
 function play(i,autoplay=true){
  playing=(i+movies.length)%movies.length
  const m=movies[playing]
- find('playing').textContent=m.title
- find('videoError').hidden=true
+ find('now').textContent=m.title
+ find('playerror').hidden=find('next').hidden=true
  screenVideo.poster='./cortos/'+m.id+'.jpg'
  screenVideo.src='./cortos/'+m.id+'.mp4'
+ controls?.reset({title:m.title,duration:12,hasNext:true})
  if(!player.open)player.showModal()
+ if(location.hash.startsWith('#ver/'))history.replaceState(null,'','#ver/'+m.id)
  if(autoplay)screenVideo.play().catch(()=>{})
 }
-screenVideo.onerror=()=>{if(player.open&&screenVideo.hasAttribute('src'))find('videoError').hidden=false}
+screenVideo.onended=()=>{find('next').hidden=false}
+screenVideo.onplay=()=>{find('next').hidden=true}
+screenVideo.onerror=()=>{
+ if(player.open&&screenVideo.hasAttribute('src')){
+  find('playerror').hidden=false
+  controls?.show()
+ }
+}
 player.onclose=()=>{
  screenVideo.pause();screenVideo.removeAttribute('src');screenVideo.load()
- if(location.hash.startsWith('#ver/'))history.replaceState(null,'',location.pathname)
+ if(location.hash.startsWith('#ver/'))history.replaceState(null,'',location.pathname+location.search)
 }
 for(const b of document.querySelectorAll('[data-dismiss]'))b.onclick=()=>b.closest('dialog').close()
 for(const el of [player,info])el.addEventListener('click',e=>{
@@ -111,7 +130,7 @@ function explain(title,body){
 }
 function openPrivate(){location.assign('./')}
 async function share(movie){
- const url=new URL(movie?'./muestras.html':'./',location.href)
+ const url=new URL('./muestras.html',location.href)
  if(movie)url.hash='ver/'+movie.id
  const title=movie?movie.title+' · Sxmedia':'Sxmedia'
  if(navigator.share){
@@ -135,10 +154,9 @@ find('home').onclick=()=>choosePage(false)
 find('browse').onclick=()=>choosePage(false)
 find('saved').onclick=()=>choosePage(true)
 find('previous').onclick=()=>feature(featured-1)
-find('next').onclick=()=>feature(featured+1)
+find('nextFeature').onclick=()=>feature(featured+1)
 find('watch').onclick=()=>play(featured)
 find('favorite').onclick=()=>toggle(featured)
-find('playNext').onclick=()=>play(playing+1)
 find('private').onclick=openPrivate
 const install=find('install')
 install.hidden=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true

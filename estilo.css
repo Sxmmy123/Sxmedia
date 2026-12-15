@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#090b11;--accent:#ff725a;--muted:#b3b6c5;--pad:clamp(1.2rem,5.5vw,8rem);font-family:Inter,"Segoe UI",Arial,sans-serif;color:#f9f9fc;background:var(--bg);-webkit-font-smoothing:antialiased}
+:root{color-scheme:dark;--bg:#090909;--accent:#ff3045;--muted:#b3b6c5;--pad:clamp(1.2rem,5.5vw,8rem);font-family:Inter,"Segoe UI",Arial,sans-serif;color:#f9f9fc;background:var(--bg);-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,h3,p{margin:0}
@@ -8,7 +8,7 @@ a{text-decoration:none}
 button,a.bright{display:inline-flex;gap:.6rem;align-items:center;justify-content:center;font-weight:600;cursor:pointer;transition:background .18s,color .18s,transform .18s}
 button{background:none;border:none;padding:0}
 button:active,a.bright:active{transform:scale(.97)}
-:focus-visible{outline:3px solid #ffa686;outline-offset:4px}
+:focus-visible{outline:3px solid #ff7483;outline-offset:4px}
 svg{display:block;flex-shrink:0;width:1.28em;height:1.28em;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .symbols{position:absolute;width:0;height:0;overflow:hidden}
 header,nav,.logo,.actions,.rotator,.bar,.heading,footer,.meta,.eyebrow{display:flex;align-items:center}
@@ -26,13 +26,13 @@ nav button[aria-pressed=true]::after{content:"";position:absolute;bottom:0;left:
 .glass:hover{background:#ffffff2f}
 header .glass{padding:.5rem 1rem;min-height:42px;font-size:.9rem}
 .bright{background:#fff;color:#0a0b12;font-weight:700}
-.bright:hover{background:#ffded6}
+.bright:hover{background:#ddd}
 .hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:clamp(525px,43.5vw,74svh);padding:clamp(135px,12vw,270px) var(--pad) clamp(85px,7vw,144px);gap:28px;justify-content:space-between}
 #cover,.fade{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 #cover{object-fit:cover;object-position:56% 64%}
 .fade{z-index:-1;background:linear-gradient(0deg,var(--bg),#090b1152 17%,transparent 50%),linear-gradient(90deg,#090b11ea,#090b1182 32%,transparent 70%),linear-gradient(180deg,#090b1138,transparent 40%)}
 .feature{max-width:520px;width:49%}
-.eyebrow{text-transform:uppercase;gap:.75rem;font-size:.73rem;font-weight:700;letter-spacing:.2em;color:#ffac99}
+.eyebrow{text-transform:uppercase;gap:.75rem;font-size:.73rem;font-weight:700;letter-spacing:.2em;color:#fff}
 .eyebrow i{width:30px;height:2px;background:var(--accent)}
 h1{font-size:clamp(4.35rem,7.4vw,9rem);font-weight:800;letter-spacing:-.065em;line-height:1.02;margin:.2em 0}
 h1.long{font-size:clamp(3.25rem,5.45vw,6.5rem)}
@@ -73,11 +73,15 @@ dialog{width:min(92vw,480px);max-height:92dvh;border:1px solid #ffffff21;border-
 dialog::backdrop{background:#02040cd9;backdrop-filter:blur(12px)}
 .bar h2{font-size:1.3rem}
 #player{width:min(94vw,1150px);padding:0;border-radius:16px}
-#screen{display:block;width:100%;max-height:calc(90dvh - 144px);aspect-ratio:16/9;background:#000}
-#player .bar{padding:10px 18px}
-#player .below{padding:19px;font-size:.92rem}
-#player .below button:hover{color:#ff9e85}
-#videoError{padding:18px;color:#ffb3a6}
+#player:not(.sx-player) #screen{display:block;width:100%;max-height:calc(90dvh - 144px);aspect-ratio:16/9;background:#000}
+#player:not(.sx-player) .top{display:flex;align-items:center;gap:10px;padding:10px}
+#player:not(.sx-player) #next{margin:10px}
+#copyMovie{margin-left:auto;min-height:42px;padding:0 13px;flex:none;font-size:.9rem;font-weight:600;background:#17171799;backdrop-filter:blur(10px);border:1px solid #ffffff38;border-radius:7px}
+#copyMovie:hover{background:#424244aa}
+#player.sx-player #next{position:absolute}
+#playerror{padding:22px;text-align:center}
+#playerror p{margin:0 0 18px}
+#player.sx-player #playerror{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,90%);border-radius:14px}
 #info p{margin:16px 0 6px;color:#c4c8d7}
 #info .bright,#info input{width:100%;margin-top:16px}
 #info input{border-radius:8px;background:#090b11;padding:12px;border:1px solid #515664}
@@ -122,6 +126,6 @@ dialog::backdrop{background:#02040cd9;backdrop-filter:blur(12px)}
   .poster .round{display:none}
   #grid{row-gap:20px}
   #count{font-size:.78rem}
-  #player .below{font-size:.8rem;padding:14px 12px}
+  #copyMovie{padding:0 10px;font-size:.8rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

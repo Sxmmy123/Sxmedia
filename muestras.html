@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#090b11">
+  <meta name="theme-color" content="#090909">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Sxmedia · Cortos de muestra</title>
@@ -12,8 +12,10 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preload" as="image" href="./cortos/Orbita.jpg">
-  <link rel="stylesheet" href="./estilo.css">
-  <script src="./sala.js" defer></script>
+  <link rel="stylesheet" href="./estilo.css?v=7">
+  <link rel="stylesheet" href="./reproductor.css?v=7">
+  <script src="./reproductor.js?v=7" defer></script>
+  <script src="./sala.js?v=7" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -55,7 +57,7 @@
       <div class="rotator">
         <span id="position">01 / 04</span>
         <button id="previous" class="glass round" aria-label="Destacado anterior"><svg><use href="#left"/></svg></button>
-        <button id="next" class="glass round" aria-label="Siguiente destacado"><svg><use href="#right"/></svg></button>
+        <button id="nextFeature" class="glass round" aria-label="Siguiente destacado"><svg><use href="#right"/></svg></button>
       </div>
     </section>
     <section class="collection" aria-labelledby="section-name">
@@ -66,11 +68,19 @@
     </section>
   </main>
   <footer><span>Sxmedia</span><button id="copy"><svg><use href="#share"/></svg>Compartir página</button></footer>
-  <dialog id="player" aria-labelledby="playing">
-    <div class="bar"><h2 id="playing">Reproduciendo</h2><button class="round" data-dismiss aria-label="Cerrar reproductor"><svg><use href="#close"/></svg></button></div>
-    <video id="screen" controls playsinline preload="none"></video>
-    <p id="videoError" hidden>No se pudo cargar el corto. Revisa la conexión y vuelve a intentarlo.</p>
-    <div class="bar below"><button id="copyMovie"><svg><use href="#share"/></svg>Compartir</button><button id="playNext">Siguiente corto<svg><use href="#right"/></svg></button></div>
+  <dialog id="player" aria-labelledby="now">
+    <video id="screen" controls playsinline preload="metadata"></video>
+    <div class="top">
+      <button class="back round" aria-label="Volver al catálogo"><svg><use href="#left"/></svg></button>
+      <span id="now"></span>
+      <button id="compat" hidden>Modo compatible</button>
+      <button id="copyMovie" aria-live="polite"><svg><use href="#share"/></svg>Compartir</button>
+    </div>
+    <div id="playerror" role="alert" hidden>
+      <p>No se pudo cargar el corto. Revisa la conexión y vuelve a intentarlo.</p>
+      <button class="glass back">Volver al catálogo</button>
+    </div>
+    <button id="next" class="bright" hidden>Siguiente corto<svg><use href="#right"/></svg></button>
   </dialog>
   <dialog id="info" aria-labelledby="infoTitle">
     <div class="bar"><h2 id="infoTitle"></h2><button class="round" data-dismiss aria-label="Cerrar"><svg><use href="#close"/></svg></button></div>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#090a10">
+<meta name="theme-color" content="#090909">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SxMedia">
@@ -16,7 +16,12 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.ts.net https://raw.githubusercontent.com/Sxmmy123/Sxmedia/main/servidor.json; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
 <script defer src="./conexion.js?v=5"></script>
-<script defer src="./visor.js?v=6"></script>
+<link rel="stylesheet" href="./catalogo.css?v=7">
+<link rel="stylesheet" href="./reproductor.css?v=7">
+<script defer src="./reproductor.js?v=7"></script>
+<script defer src="./ver.js?v=7"></script>
+<script defer src="./catalogo.js?v=7"></script>
+<script defer src="./visor.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -37,12 +42,11 @@
 
 <section id="access">
  <div class="intro">
- <div class="label">Biblioteca privada</div>
  <h1>Iniciar sesión</h1>
- <p>Entra con tu cuenta de espectador para ver las películas y continuar donde te quedaste.</p>
+ <p>Entra con tu cuenta para continuar donde te quedaste.</p>
  <form id="auth" method="post">
- <label>Usuario o correo<input name="username" autocomplete="username" autocapitalize="none" maxlength="254" spellcheck="false" required placeholder="Tu usuario o correo"></label>
- <label>Contraseña<span class="secret"><input id="passcode" type="password" required maxlength="256" autocomplete="current-password" name="password" placeholder="Tu contraseña"><button id="reveal" type="button" aria-label="Mostrar contraseña">Mostrar</button></span></label>
+ <label>Usuario o correo<input name="username" autocomplete="username" autocapitalize="none" maxlength="254" spellcheck="false" required placeholder="Escribe tu usuario o correo"></label>
+ <label>Contraseña<span class="secret"><input id="passcode" type="password" required maxlength="256" autocomplete="current-password" name="password" placeholder="Escribe tu contraseña"><button id="reveal" type="button" aria-label="Mostrar contraseña">Mostrar</button></span></label>
  <button class="primary" type="submit" id="enter" disabled>Iniciar sesión</button>
  <div role="alert" class="err"></div>
  </form>
@@ -57,7 +61,7 @@
  <footer><span class="status"><i></i><span></span></span><button class="install" data-install hidden>Instalar SxMedia</button><button id="update">Actualizar catálogo</button></footer>
 </main>
 <dialog id="modal"><div id="contents"></div><button class="icon dismiss" aria-label="Cerrar ventana"></button></dialog>
-<dialog id="player">
+<dialog id="player" aria-labelledby="now">
  <video playsinline controls preload="metadata" controlslist="nodownload"></video>
  <div class="top"><button class="icon back" aria-label="Volver al catálogo"></button><span id="now"></span><button id="compat" class="secondary" hidden>Modo compatible</button></div>
  <div id="playerror" hidden><h2>Este video no se puede reproducir</h2><p>Revisa que el archivo siga en la carpeta y que tu navegador admita su formato. Prueba con MP4 de video H.264 y audio AAC.</p><button class="secondary back">Volver al catálogo</button></div>
