@@ -5,8 +5,12 @@ window.SxCatalog={
   const rows=$('#rows'),hero=$('#hero'),modal=$('#modal'),search=$('#searchbar'),query=$('#query')
   const titles={pelicula:'Películas',serie:'Series',lista:'Mi lista',recientes:'Recién añadidas',pendientes:'Por descubrir',continuar:'Seguir viendo'}
   const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-  const pretty=s=>s.replace(/[\s([]+(?:2160p|1080[pi]|720p|480p|4k|bluray|blu-ray|b[dr]rip|webrip|web[- ]?dl|hdtv|x26[45]|h[ .]?26[45])\b.*$/i,'').replace(/[\s-]+$/,'').trim()||s
-  const showKey=x=>JSON.stringify([x.collection||'',x.series])
+  function pretty(s){
+   const text=s.replace(/[._]+/g,' ').replace(/\s+/g,' ').trim()
+   return text.replace(/[\s(\[-]+(?:2160p|1080[pi]|720p|480p|4k|hdr10?|uhd|bluray|blu-ray|b[dr]rip|webrip|web[- ]?dl|hdtv|x26[45]|h[ ]?26[45]|dual(?: audio)?|Latino)\b.*$/i,'')
+    .replace(/(\((?:19|20)\d\d\))\s*(?:dual|latino|castellano).*$/i,'$1').replace(/[\s-]+$/,'').trim()||text
+  }
+  const showKey=x=>JSON.stringify([x.collectionId||x.collection||'',x.series])
   const caption=x=>x.series?x.series+' · '+pretty(x.title):pretty(x.title)
   const duration=x=>x.sourceDuration||x.duration||0
   const time=s=>s>=3600?Math.floor(s/3600)+' h '+Math.floor(s/60%60)+' min':s>=60?Math.floor(s/60)+' min':Math.ceil(s)+' s'
@@ -14,7 +18,9 @@ window.SxCatalog={
   const progress=x=>x.at>0&&duration(x)>0?Math.min(100,100*x.at/duration(x)):0
   const infoIcon='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.4v.2"/></svg>'
   let items=[],feature=[],slide=0,page='inicio',order='recent',byId=new Map(),shows=new Map(),groups=new Map()
-  let openInfo=null,observer,touch
+  let openInfo=null,observer,touch,hoverTimer,preview
+  const folders=new Map(),roots=[]
+  const folderIcon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2.6 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 9.5h19"/></svg>'
   const waiting=new Set()
   let inFlight=0
 
@@ -30,6 +36,11 @@ window.SxCatalog={
     const finish=()=>{
      img.onload=img.onerror=null
      if(img.naturalWidth)img.classList.add('loaded')
+     else if(img.dataset.alternative&&img.isConnected){
+      img.dataset.image=img.dataset.alternative
+      delete img.dataset.alternative
+      waiting.add(img)
+     }else if(img.closest('.sx-mosaic'))img.parentElement.remove()
      else img.hidden=true
      inFlight--
      fill()
@@ -55,7 +66,10 @@ window.SxCatalog={
      waiting.delete(img)
      if(canPlay()){
       img.onload=()=>img.classList.add('loaded')
-      img.onerror=()=>{img.hidden=true}
+      img.onerror=()=>{
+       img.onerror=null
+       img.src=address(img.dataset.image.replace('backdrop/','cover/'))
+      }
       img.src=address(img.dataset.image)
      }
     }else if(observer)observer.observe(img)
@@ -65,7 +79,8 @@ window.SxCatalog={
   }
   function image(x,wide=false){
    if(!x.cover&&!x.frame)return ''
-   return '<img alt="" decoding="async" data-image="'+(wide?'backdrop/':'cover/')+esc(x.id)+'">'
+   const other=!wide&&x.frame?' data-alternative="scene/'+esc(x.id)+'/1"':''
+   return '<img alt="" decoding="async" data-image="'+(wide?'backdrop/':'cover/')+esc(x.id)+'"'+other+'>'
   }
   const tone=x=>'--tone:'+([...x.id].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,0))
   const progressLine=x=>progress(x)?'<span class="sx-progress"><i style="width:'+progress(x)+'%"></i></span>':''
@@ -92,23 +107,87 @@ window.SxCatalog={
     '<div class="sx-actions">'+startButton(x)+'<button class="secondary" data-info="'+x.id+'">'+infoIcon+'Más información</button>'+save(x)+'</div></div>'+
     (feature.length>1?'<div class="sx-slides"><button class="switch" data-slide="'+((slide+feature.length-1)%feature.length)+'" aria-label="Anterior">'+icon('prev')+'</button>'+dots+'<button class="switch" data-slide="'+((slide+1)%feature.length)+'" aria-label="Siguiente">'+icon('next')+'</button></div>':'')
   }
+  // El árbol se forma exclusivamente con los títulos del perfil actual.
+  function buildFolders(){
+   roots.length=0
+   folders.clear()
+   const fallback=new Map()
+   for(const x of items){
+    if(!x.collection||x.kind==='demo')continue
+    if(!fallback.has(x.collection))fallback.set(x.collection,x.id)
+    const chain=[{id:x.collectionId||fallback.get(x.collection),name:x.collection},...(x.folders||[])]
+    let parent=null
+    for(const entry of chain){
+     const key='folder-'+entry.id
+     let folder=folders.get(key)
+     if(!folder){
+      folder={key,title:entry.name,parent,children:[],all:[],direct:[]}
+      folders.set(key,folder)
+      const siblings=parent?parent.children:roots
+      siblings.push(folder)
+     }
+     folder.all.push(x)
+     parent=folder
+    }
+    parent.direct.push(x)
+   }
+   const order=(a,b)=>a.title.localeCompare(b.title,'es',{numeric:true,sensitivity:'base'})
+   for(const node of folders.values())node.children.sort(order)
+   roots.sort((a,b)=>b.all.filter(x=>!x.series).length-a.all.filter(x=>!x.series).length||order(a,b))
+  }
+  function folderCard(folder){
+   const candidates=folder.all.filter(x=>x.cover||x.frame)
+   const distinct=new Map()
+   for(const x of candidates){
+    const key=x.series||x.id
+    if(!distinct.has(key))distinct.set(key,x)
+   }
+   const pool=distinct.size>=3?Array.from(distinct.values()):candidates
+   const photos=Array.from({length:Math.min(3,pool.length)},(_,i)=>pool[Math.floor(i*pool.length/Math.min(3,pool.length))])
+   const total=folder.all.length
+   const count=total+' '+(total===1?'video':'videos')
+   return '<button class="sx-folder" style="'+tone(folder.all[0])+'" data-page="'+esc(folder.key)+'" aria-label="Abrir carpeta '+esc(folder.title)+', '+count+'">'+
+    '<span class="sx-mosaic">'+photos.map(x=>'<span>'+image(x)+'</span>').join('')+'</span>'+
+    '<span class="sx-folder-count">'+folderIcon+count+'</span><strong>'+esc(folder.title)+'</strong>'+icon('next')+'</button>'
+  }
+  function folderGrid(list){
+   return '<div class="sx-folders">'+list.map(folderCard).join('')+'</div>'
+  }
+  function folderPage(node){
+   const parent=node?.parent
+   const title=node?node.title:'Carpetas'
+   const back=node?parent?.key||'carpetas':'inicio'
+   const backName=node?parent?.title||'Carpetas':'Inicio'
+   const children=node?node.children:roots
+   const direct=node?node.direct:[]
+   const label=node?node.all.length+' '+(node.all.length===1?'video':'videos'):roots.length+' '+(roots.length===1?'carpeta':'carpetas')
+   let html='<div class="sx-toolbar"><button data-page="'+esc(back)+'">'+icon('back')+esc(backName)+'</button></div>'+
+    '<div class="sx-heading sx-folder-heading"><h2>'+esc(title)+'</h2><span class="sx-count">'+label+'</span></div>'
+   if(children.length)html+=folderGrid(children)
+   if(direct.length){
+    const list=direct.slice().sort(compare)
+    html+=row(node.key,children.length?'Videos en esta carpeta':'',list,false,true)
+   }
+   return html+(children.length||direct.length?'':empty('Sin carpetas','Aquí aparecerán las carpetas compartidas contigo.'))
+  }
   function card(x,group){
    const title=group?x.series:caption(x)
-   const label=group?shows.get(showKey(x)).length+' episodios':progress(x)?time(duration(x)-x.at)+' restantes':x.watched?'Vista':''
-   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(title)+'">'+
-    '<span class="sx-thumb" style="'+tone(x)+'"><span class="sx-placeholder">'+esc(title)+'</span>'+image(x)+
+   const total=group?shows.get(showKey(x)).length:0
+   const label=group?total+(total===1?' episodio':' episodios'):progress(x)?time(duration(x)-x.at)+' restantes':x.watched?'Vista':''
+   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(title)+'" title="'+esc(title)+'">'+
+    '<span class="sx-thumb" style="'+tone(x)+'">'+image(x)+
     (label?'<span class="sx-tag">'+esc(label)+'</span>':'')+
-    '<span class="sx-hover">'+icon(group?'next':'play')+'</span>'+(group?'':progressLine(x))+'</span>'+
-    '<b title="'+esc(title)+'">'+esc(title)+'</b></button>'+
-    '<button class="sx-details" data-info="'+x.id+'" aria-label="Detalles de '+esc(title)+'">'+icon('down')+'</button></article>'
+    '<span class="sx-hover">'+icon(group?'next':'play')+'</span>'+
+    '<b>'+esc(title)+'</b>'+(group?'':progressLine(x))+'</span></button>'+
+    '<button class="sx-details" data-info="'+x.id+'" aria-label="Detalles de '+esc(title)+'" title="Más información">'+icon('down')+'</button></article>'
   }
   function row(key,title,list,group=false,grid=false){
    if(!list.length)return ''
    const more=!grid&&list.length>6
    const cards=(grid?list:list.slice(0,18)).map(x=>card(x,group)).join('')
-   return '<section class="sx-row" data-row="'+esc(key)+'"><div class="sx-heading"><h2>'+esc(title)+'</h2>'+
+   return '<section class="sx-row" data-row="'+esc(key)+'">'+(title?'<div class="sx-heading"><h2>'+esc(title)+'</h2>'+
     (more?'<button class="sx-all" data-page="'+esc(key)+'">Ver todo '+icon('next')+'</button>':'')+
-    (grid?'<span class="sx-count">'+list.length+'</span>':'')+'</div>'+
+    (grid?'<span class="sx-count">'+list.length+'</span>':'')+'</div>':'')+
     (grid?'<div class="sx-grid">'+cards+'</div>':'<div class="sx-shelf"><button class="sx-nav prev" data-scroll="-1" aria-label="Anterior" hidden>'+icon('prev')+'</button><div class="sx-rail">'+cards+'</div><button class="sx-nav next" data-scroll="1" aria-label="Siguiente" hidden>'+icon('next')+'</button></div>')+'</section>'
   }
   function empty(title,copy){
@@ -124,7 +203,9 @@ window.SxCatalog={
   function render(keep=false){
    const before=new Map()
    if(keep)for(const rail of all('.sx-rail'))before.set(rail.closest('.sx-row').dataset.row,rail.scrollLeft)
-   all('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page&&search.hidden?'page':'false'))
+   stopPreview()
+   const active=folders.has(page)?'carpetas':page
+   all('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.page===active&&search.hidden?'page':'false'))
    featured()
    const movies=items.filter(x=>x.kind==='pelicula')
    const series=Array.from(shows.values(),v=>v[0])
@@ -137,6 +218,7 @@ window.SxCatalog={
    const group=(key,title,list,combined=false)=>{groups.set(key,{title,list,combined});return row(key,title,list,combined)}
    let html=group('continuar',titles.continuar,recent)
    html+=group('pelicula',movies.length>18?titles.recientes:titles.pelicula,movies)
+   if(roots.length)html+='<section class="sx-row"><div class="sx-heading"><h2>Carpetas</h2><button class="sx-all" data-page="carpetas">Ver todas '+icon('next')+'</button></div>'+folderGrid(roots.slice(0,3))+'</section>'
    html+=group('serie',titles.serie,series,true)+group('lista',titles.lista,favorites)
    if(unseen.length>18)html+=group('pendientes',titles.pendientes,discover)
    for(const subset of [movies,series]){
@@ -155,8 +237,12 @@ window.SxCatalog={
    rows.classList.toggle('below',!hero.hidden)
    if(!search.hidden){
     const q=normalize(query.value.trim())
-    const results=items.filter(x=>normalize(caption(x)+' '+[x.collection,x.genre,x.ext].join(' ')).includes(q))
+    const results=items.filter(x=>normalize(caption(x)+' '+[x.title,x.collection,x.genre,x.ext].join(' ')).includes(q))
+    const dirs=q?Array.from(folders.values()).filter(f=>normalize(f.title).includes(q)):[]
     html=row('search',q?'Resultados':'Todo el catálogo',results,false,true)||empty('Sin resultados','Prueba con otro título.')
+    if(dirs.length)html='<section class="sx-row"><div class="sx-heading"><h2>Carpetas</h2></div>'+folderGrid(dirs)+'</section>'+(results.length?html:'')
+   }else if(page==='carpetas'||folders.has(page)){
+    html=folderPage(folders.get(page))
    }else if(page!=='inicio'){
     const group=groups.get(page),episode=page.startsWith('episodes-')
     const list=group?.list.slice()||[]
@@ -179,16 +265,83 @@ window.SxCatalog={
    requestAnimationFrame(resize)
    watch()
   }
+  // Las vistas previas son imágenes. No arrancan el reproductor ni guardan progreso.
+  function stopPreview(){
+   clearTimeout(hoverTimer)
+   preview?.layer?.remove()
+   preview=null
+  }
+  function previewTile(e){
+   const tile=e.target.closest('.sx-tile')
+   if(!tile||tile===preview?.tile||tile.contains(e.relatedTarget)||!canPlay()||
+      !matchMedia('(hover:hover) and (prefers-reduced-motion: no-preference)').matches||navigator.connection?.saveData)return
+   const x=byId.get(tile.dataset.play||tile.dataset.series)
+   if(!x?.frame)return
+   stopPreview()
+   const job=preview={tile}
+   const valid=()=>preview===job&&tile.isConnected&&tile.matches(':hover')&&!document.hidden&&!modal.open&&!$('#player').open&&canPlay()
+   function show(n){
+    if(!valid())return
+    const img=new Image()
+    img.className='sx-scene';img.alt=''
+    img.onload=()=>{
+     if(!valid())return
+     job.layer?.remove()
+     job.layer=img
+     tile.querySelector('.sx-thumb').append(img)
+     requestAnimationFrame(()=>img.classList.add('loaded'))
+     hoverTimer=setTimeout(()=>n===1?show(2):stopPreview(),2250)
+    }
+    img.onerror=()=>{if(preview===job)stopPreview()}
+    img.src=address('scene/'+x.id+'/'+n)
+   }
+   hoverTimer=setTimeout(()=>show(1),850)
+  }
+  rows.addEventListener('pointerover',previewTile)
+  rows.addEventListener('pointerout',e=>{
+   if(preview?.tile.contains(e.target)&&!preview.tile.contains(e.relatedTarget))stopPreview()
+  })
+  function advanceScene(){
+   const art=modal.querySelector('.sx-detail-art'),b=art?.querySelector('.sx-scene-next')
+   if(!b||b.disabled||!openInfo?.frame||!canPlay())return
+   const n=(Number(b.dataset.n)+1)%3
+   const previous=art.querySelector('.sx-scene')
+   const done=()=>{
+    previous?.remove()
+    b.dataset.n=String(n)
+    b.querySelector('span').textContent=['Ver escena','Otra escena','Ver portada'][n]
+    b.disabled=false
+   }
+   if(!n){done();return}
+   const img=new Image()
+   img.alt='';img.className='sx-scene'
+   b.disabled=true
+   b.querySelector('span').textContent='Cargando…'
+   img.onload=()=>{
+    if(!art.isConnected)return
+    art.append(img);done()
+    requestAnimationFrame(()=>img.classList.add('loaded'))
+   }
+   img.onerror=()=>{
+    if(!art.isConnected)return
+    b.disabled=false;b.querySelector('span').textContent='Reintentar'
+    notice('No se pudo cargar la escena.')
+   }
+   img.src=address('scene/'+openInfo.id+'/'+n)
+  }
   function details(x){
    if(!x)return
+   stopPreview()
    openInfo=x
    const list=x.series?shows.get(showKey(x)):null
    modal.classList.add('sx-info')
-   showModal('<div class="sx-detail-art" style="'+tone(x)+'">'+image(x,true)+'</div><div class="sx-detail-copy"><h2>'+esc(caption(x))+'</h2>'+metadata(x)+progressLine(x)+
+   const scene=x.frame?'<button class="sx-scene-next" data-n="0">'+icon('next')+'<span>Ver escena</span></button>':''
+   showModal('<div class="sx-detail-art" style="'+tone(x)+'">'+image(x,true)+scene+'</div><div class="sx-detail-copy"><h2>'+esc(caption(x))+'</h2>'+metadata(x)+progressLine(x)+
     '<div class="sx-actions">'+startButton(x)+save(x)+(x.at?'<button class="sx-restart" data-restart="'+x.id+'">'+icon('reload')+'Desde el inicio</button>':'')+'</div>'+
     (x.description?'<p>'+esc(x.description)+'</p>':'')+
     '<div class="sx-facts">'+[x.collection,x.ext,x.sub?'Subtítulos en español':''].filter(Boolean).map(esc).join(' · ')+'</div>'+
-    (list?'<h3>Episodios</h3>'+list.map(v=>'<button class="sx-episode" data-play="'+v.id+'">'+icon('play')+esc(pretty(v.title))+'</button>').join(''):'')+'</div>')
+    (list?'<h3>Episodios</h3>'+list.map(v=>'<button class="sx-episode" data-play="'+v.id+'"><span class="sx-episode-image" style="'+tone(v)+'">'+image(v)+'</span>'+esc(pretty(v.title))+icon('play')+'</button>').join(''):'')+'</div>')
+   if(scene)modal.querySelector('.sx-scene-next').onclick=advanceScene
    watch()
   }
   function go(where){
@@ -238,7 +391,7 @@ window.SxCatalog={
    const d=b.dataset
    if(d.page)go(d.page)
    else if(d.slide!==undefined)select(+d.slide)
-   else if(d.play||d.restart){modal.close();play(byId.get(d.play||d.restart),!!d.restart)}
+   else if(d.play||d.restart){stopPreview();modal.close();play(byId.get(d.play||d.restart),!!d.restart)}
    else if(d.info)details(byId.get(d.info))
    else if(d.save)toggle(byId.get(d.save))
    else if(d.series)go('episodes-'+d.series)
@@ -250,6 +403,10 @@ window.SxCatalog={
   return {
    load(list,reset){
     items=list
+    buildFolders()
+    if(page.startsWith('folder-')&&!folders.has(page))page='carpetas'
+    const nav=$('nav [data-page="carpetas"]')
+    if(nav)nav.hidden=!roots.length
     byId=new Map(items.map(x=>[x.id,x]))
     shows=new Map()
     for(const x of items.filter(v=>v.kind==='serie')){
@@ -260,7 +417,15 @@ window.SxCatalog={
     for(const ep of shows.values())ep.sort((a,b)=>a.season-b.season||a.episode-b.episode||compare(a,b))
     const personal=items.filter(x=>x.kind!=='demo')
     const pool=personal.length?personal:items
-    feature=[...pool.filter(x=>x.cover||x.frame),...pool.filter(x=>!x.cover&&!x.frame)].slice(0,5)
+    const picked=new Set()
+    feature=[]
+    for(const x of [...pool.filter(x=>x.cover||x.frame),...pool.filter(x=>!x.cover&&!x.frame)]){
+     const key=x.series?showKey(x):x.id
+     if(picked.has(key))continue
+     picked.add(key)
+     feature.push(x)
+     if(feature.length===5)break
+    }
     if(reset||slide>=feature.length)slide=0
     if(reset){page='inicio';order='recent';search.hidden=true;query.value=''}
     render(!reset)

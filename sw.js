@@ -50,7 +50,7 @@ self.addEventListener('fetch',event=>{
  if(!req.url.startsWith(root))return
  const rel=req.url.slice(root.length)
  if(rel.startsWith('media/')){
-  const m=/^media\/([a-f0-9]{40})\/((?:video|cover|backdrop|duration)\/[0-9a-f]{24}|(?:compatible|sub)\/[0-9a-f]{24}(?:\/(?:0|[1-9]\d{0,5}))?)$/.exec(rel)
+  const m=/^media\/([a-f0-9]{40})\/(scene\/[a-f0-9]{24}\/[12]|(?:video|cover|backdrop|duration)\/[0-9a-f]{24}|(?:compatible|sub)\/[0-9a-f]{24}(?:\/(?:0|[1-9]\d{0,5}))?)$/.exec(rel)
   event.respondWith(m&&['GET','HEAD'].includes(req.method)?movie(event,m[1],m[2]):new Response(null,{status:404}))
   return
  }
