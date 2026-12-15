@@ -51,7 +51,7 @@ async function installApp(){
   ?'En Safari, pulsa <b>Compartir</b> y elige <b>Agregar a pantalla de inicio</b>. Si aparece la opción, activa <b>Abrir como app web</b> y toca <b>Agregar</b>.'
   :android?'Abre el menú de Chrome y toca <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>.'
    :'En Chrome o Edge, pulsa el icono de instalación en la barra de direcciones o busca <b>Instalar SxMedia</b> en el menú. En Safari para Mac, usa <b>Archivo → Añadir al Dock</b>.'
- const text=window.isSecureContext?steps:'Abre el enlace HTTPS de SxMedia en el dispositivo donde quieras instalarla. La dirección HTTP de la red de casa solo permite usar el navegador.'
+ const text=window.isSecureContext?steps:'Abre el enlace HTTPS de SxMedia en el dispositivo donde quieras instalarla. Necesitas una conexión segura para instalar la aplicación.'
  showModal('<img class="appIcon" src="./icon-192.png" alt=""><h2>Instalar SxMedia</h2><p>'+text+'</p><p>Puedes seguir viendo videos desde el navegador. Necesitas conexión a Internet para reproducirlos.</p>')
 }
 const pages={pelicula:'Películas',serie:'Series',lista:'Mi lista'}
@@ -60,7 +60,7 @@ const time=s=>s>=3600?Math.floor(s/3600)+' h '+Math.floor(s/60%60)+' min':s>=60?
 const showKey=x=>JSON.stringify([x.collection||'',x.series])
 const fullTitle=x=>x.series?x.series+' · '+x.title:x.title
 const byId=id=>items.find(x=>x.id===id)
-const artwork=x=>x.cover?'background-image:url('+mediaAddress('cover/'+x.id)+')':'--tone:'+(parseInt(x.id.slice(-4),16)%360)
+const artwork=x=>x.cover&&canPlay()?'background-image:url('+mediaAddress('cover/'+x.id)+')':'--tone:'+(parseInt(x.id.slice(-4),16)%360)
 const sortEpisodes=(a,b)=>a.season-b.season||a.episode-b.episode||a.title.localeCompare(b.title,'es',{numeric:true})
 let session,items=[],page='inicio',index=0,feature=[],playing=null,timeout,hideTimer,seriesName='',scanErrors=0
 function notice(text){
@@ -79,9 +79,10 @@ function statusText(text,alive){
  for(const e of document.querySelectorAll('.status span'))e.textContent=text
  for(const e of document.querySelectorAll('.status i'))e.classList.toggle('down',!alive)
 }
-async function directory(){
+async function directory(latest=false){
+ const source=latest?'https://raw.githubusercontent.com/Sxmmy123/Sxmedia/main/servidor.json':'./servidor.json'
  try{
-  const response=await fetch('./servidor.json?c='+Math.floor(Date.now()/15000),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
+  const response=await fetch(source+'?c='+Math.floor(Date.now()/15000),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
   if(!response.ok)return ''
   const c=await response.json()
   if(!c.url||c.caduca&&!(Date.parse(c.caduca)>Date.now()))return ''
@@ -89,6 +90,20 @@ async function directory(){
   if(!/^https:\/\/[a-z0-9-]+\.((?:app\.)?lhr\.life|localhost\.run)$/.test(target.origin)||target.href!==target.origin+'/')return ''
   return target.origin
  }catch{return ''}
+}
+async function connectViewer(prepared){
+ let previous=''
+ for(const latest of [false,true]){
+  const address=await directory(latest)
+  if(!address||address===previous)continue
+  previous=address
+  if(prepared?.address===address&&Date.now()-prepared.time<20000)return prepared
+  try{
+   const session=await SxCanal.open(address,serverKey)
+   return {address,session,time:Date.now()}
+  }catch{}
+ }
+ throw Error('El servidor de Sxmedia no responde.')
 }
 function tellWorker(worker,data){
  return new Promise((resolve,reject)=>{
@@ -98,7 +113,22 @@ function tellWorker(worker,data){
   worker.postMessage(data,[ports.port2])
  })
 }
-let workerReady
+let workerReady,attachedWorker=null
+function canPlay(){
+ return !!attachedWorker&&attachedWorker===navigator.serviceWorker?.controller
+}
+async function attachPlayer(current){
+ try{
+  if(!await workerReady||channel!==current)return
+  const worker=navigator.serviceWorker.controller
+  await tellWorker(worker,{type:'sx-attach',channel:current.id})
+  if(channel===current){
+   attachedWorker=worker
+   if(!el('access').hidden)return
+   if(items.some(x=>x.cover))render()
+  }
+ }catch{}
+}
 function startWorker(){
  if(!('serviceWorker' in navigator))return Promise.resolve(false)
  navigator.serviceWorker.addEventListener('message',e=>{
@@ -128,7 +158,7 @@ function notAvailable(){
  pendingChannel=null
  statusText('Sin conexión',false)
  el('serviceInfo').hidden=false
- el('serviceInfo').textContent='No se pudo conectar con Sxmedia. Volveremos a intentarlo automáticamente.'
+ el('serviceInfo').textContent='El servidor de Sxmedia no responde. Reintentaremos la conexión en 20 segundos.'
  retryAccess()
 }
 async function accessReady(){
@@ -137,11 +167,9 @@ async function accessReady(){
  const tick=++readyCheck
  clearTimeout(retryTimer)
  try{
-  const address=await directory()
-  if(!address)throw Error()
-  const session=await SxCanal.open(address,serverKey)
+  const connection=await connectViewer()
   if(tick!==readyCheck||channel||el('enter').disabled)return
-  pendingChannel={address,session,time:Date.now()}
+  pendingChannel=connection
   el('serviceInfo').hidden=true
   statusText('En línea',true)
  }catch{
@@ -173,36 +201,43 @@ async function enter(e){
  if(btn.disabled)return
  const {username,password}=Object.fromEntries(new FormData(login))
  if(!username.trim()||/^(admin|casa|invitado)$/i.test(username.trim())||password.length<10){
-  msg.textContent='Ingresa con la cuenta de espectador que te dio el administrador. La contraseña debe tener al menos 10 caracteres.'
+  msg.textContent='Esta página es para espectadores con una contraseña de al menos 10 caracteres. Para administrar cuentas, abre el panel de Sxmedia en la PC del servidor.'
   return
  }
  btn.disabled=true;msg.textContent='';btn.textContent='Conectando…'
- let address,authenticatedServer=false
+ let authenticatedServer=false,loggedIn=false
  ++readyCheck
  clearTimeout(retryTimer)
  try{
-  address=await directory()
-  if(!address)throw Error('Servidor no disponible.')
-  el('serviceInfo').hidden=true
-  if(!await Promise.race([workerReady,new Promise(r=>setTimeout(()=>r(false),10000))]))throw Error('Activa los datos de sitios en el navegador y recarga la página para usar el reproductor.')
   const prepared=pendingChannel
   pendingChannel=null
-  channel=prepared?.address===address&&Date.now()-prepared.time<45000?prepared.session:await SxCanal.open(address,serverKey)
+  el('serviceInfo').hidden=true
+  channel=(await connectViewer(prepared)).session
   authenticatedServer=true
   statusText('En línea',true)
   btn.textContent='Iniciando sesión…'
   const user=await request('login',{username:username.trim(),password})
   if(!user.member||user.canAdmin)throw Error('Se necesita una cuenta de espectador.')
+  loggedIn=true
   login.reset()
-  await tellWorker(navigator.serviceWorker.controller,{type:'sx-attach',channel:channel.id})
+  attachPlayer(channel)
   btn.textContent='Cargando películas…'
+  el('serviceInfo').textContent='Sesión iniciada. Estamos cargando tu catálogo.'
+  el('serviceInfo').hidden=false
   await showAccount(user)
  }catch(err){
   if(channel)SxCanal.request(channel,'logout',{}).then(r=>r.body?.cancel()).catch(()=>{})
   channel=null
-  const disconnected=!address||['AbortError','TypeError','TimeoutError','NetworkError'].includes(err.name)
-  if(disconnected){notAvailable();msg.textContent=''}
-  else{msg.textContent=err.message||'No se pudo iniciar sesión.';if(!authenticatedServer)notAvailable()}
+  attachedWorker=null
+  el('serviceInfo').hidden=true
+  if(!authenticatedServer){notAvailable();msg.textContent=''}
+  else if(loggedIn){
+   msg.textContent='Tu usuario y contraseña son correctos. No se pudo cargar el catálogo. Vuelve a iniciar sesión.'
+   retryAccess()
+  }else{
+   msg.textContent=err.message||'No se pudo iniciar sesión.'
+   retryAccess()
+  }
  }finally{btn.disabled=false;btn.textContent='Iniciar sesión'}
 }
 
@@ -284,7 +319,7 @@ function card(x,group=false){
  const pct=x.at?Math.min(100,100*x.at/x.duration):0
  const action=group?'data-series':'data-play'
  return '<article><button class="tile" '+action+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(caption)+'"><span class="thumb art" style="'+artwork(x)+'">'+
- (!x.cover?'<span class="fallback">'+esc(caption)+'</span>':'')+
+ (!x.cover||!canPlay()?'<span class="fallback">'+esc(caption)+'</span>':'')+
  '<span class="hover">'+icon(group?'next':'play')+'</span>'+
  (pct&&!group?'<span class="progress"><i style="width:'+pct+'%"></i></span>':'')+'</span><b>'+esc(caption)+'</b><small>'+esc(info)+'</small></button>'+(group?'':saveButton(x,true))+'</article>'
 }
@@ -355,6 +390,11 @@ function persist(ended=false){
 }
 let compatible=false
 function play(x,convert=['MKV','AVI'].includes(x.ext)){
+ if(!canPlay()){
+  if(channel)attachPlayer(channel)
+  showModal('<h2>Activa el reproductor</h2><p>Abre Sxmedia en Chrome, Edge, Firefox o Safari, permite los datos del sitio y vuelve a intentarlo.</p>')
+  return
+ }
  if(playing)persist()
  playing=x;started=false;lastSave=Date.now()
  const episodes=items.filter(v=>v.series&&showKey(v)===showKey(x)).sort(sortEpisodes)
