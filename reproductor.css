@@ -248,7 +248,8 @@
   background: #111115;
   border-color: #ffffffa6;
 }
-.sx-thumb img {
+.sx-time-tip .sx-seek-image { display: block; }
+.sx-time-tip .sx-seek-image img {
   display: block;
   width: var(--sx-preview);
   aspect-ratio: 16/9;

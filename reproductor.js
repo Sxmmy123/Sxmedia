@@ -55,7 +55,7 @@ window.SxPlayer=(()=>{
    <div class="sx-controls">
     <div class="sx-timeline">
      <div class="sx-track"><i></i></div>
-     <span class="sx-time-tip" aria-hidden="true" hidden><span class="sx-thumb"></span><span class="sx-tip-time"></span></span>
+     <span class="sx-time-tip" aria-hidden="true" hidden><span class="sx-seek-image"></span><span class="sx-tip-time"></span></span>
      <input class="sx-position" type="range" aria-label="Posición de reproducción" min="0" max="1" step="0.1" value="0" disabled>
     </div>
     <div class="sx-player-row">
@@ -117,7 +117,7 @@ window.SxPlayer=(()=>{
   const gesture=find('.sx-gesture'),position=find('.sx-position'),timeline=find('.sx-timeline')
   const time=find('.sx-time'),elapsed=find('.sx-elapsed'),total=find('.sx-duration')
   const volume=find('.sx-volume'),tip=find('.sx-time-tip'),rates=find('.sx-rates')
-  const thumb=find('.sx-thumb'),tipTime=find('.sx-tip-time'),skipIntro=find('.sx-skip')
+  const thumb=find('.sx-seek-image'),tipTime=find('.sx-tip-time'),skipIntro=find('.sx-skip')
   const countdown=find('.sx-countdown'),cancelNext=find('.sx-cancel'),runNext=find('.sx-continue')
   const panels={speed:rates,subtitles:find('#sx-tracks'),quality:find('#sx-quality'),cast:find('#sx-cast')}
   const receiver=find('.sx-receiver'),done=find('.sx-done')
