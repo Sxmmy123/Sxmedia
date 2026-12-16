@@ -389,34 +389,80 @@ window.SxCatalog={
    requestAnimationFrame(resize)
    watch()
   }
-  // Hay una sola vista previa silenciada. No comparte el elemento de video
-  // con el reproductor y nunca actualiza el progreso de reproducción.
+  // Solo un avance activo. Su vídeo es independiente y nunca guarda progreso.
   function clearClip(job){
-   if(!job?.clip)return
    const clip=job.clip
+   if(!clip)return
    job.clip=null
    clip.onplaying=clip.onended=clip.onerror=null
    clip.pause();clip.removeAttribute('src');clip.load();clip.remove()
   }
   function stopPreview(){
    clearTimeout(hoverTimer)
-   if(!preview)return
-   clearClip(preview)
-   preview.tile.classList.remove('sx-previewing')
-   preview.layer?.remove()
+   const job=preview
+   if(!job)return
    preview=null
+   clearClip(job)
+   job.card.classList.remove('sx-expanded')
+   job.panel?.remove()
    rotation()
+  }
+  function expandPreview(job,x){
+   const {tile,card}=job
+   const group=!!tile.dataset.series
+   const title=group?x.series:caption(x)
+   const total=group?shows.get(showKey(x)).length:0
+   const info=[year(x),group?total+(total===1?' episodio':' episodios'):duration(x)?time(duration(x)):'',genres(x)[0]].filter(Boolean)
+   const action=group?'series':'play'
+   const label=group?'Episodios':x.at?'Continuar':'Reproducir'
+   const panel=job.panel=document.createElement('article')
+   panel.className='sx-peek'
+   panel.setAttribute('aria-label',title)
+   panel.innerHTML='<div class="sx-peek-inner">'+
+    '<button class="sx-tile sx-peek-art" data-'+action+'="'+x.id+'" aria-label="'+label+' · '+esc(title)+'"></button>'+
+    '<button class="sx-peek-replay" hidden title="Repetir avance" aria-label="Repetir avance">'+icon('reload')+'</button>'+
+    '<div class="sx-peek-copy"><strong>'+esc(title)+'</strong>'+
+    '<div class="sx-meta">'+score(x)+info.map(s=>'<span>'+esc(s)+'</span>').join('')+'</div>'+
+    '<div class="sx-peek-tools"><button class="sx-peek-start" data-'+action+'="'+x.id+'">'+icon(group?'list':'play')+label+'</button>'+
+    save(x)+'<button data-info="'+x.id+'" title="Más información" aria-label="Detalles de '+esc(title)+'">'+icon('down')+'</button></div></div></div>'
+   const art=job.art=panel.querySelector('.sx-peek-art')
+   const poster=tile.querySelector('img.loaded')
+   if(poster){
+    const image=new Image()
+    image.alt='';image.className='sx-peek-still';image.src=poster.currentSrc||poster.src
+    art.append(image)
+   }
+   // Salir del carrusel permite ampliar la tarjeta sin recortarla en los extremos.
+   const box=card.getBoundingClientRect(),margin=10
+   const top=Math.max(0,$('header').getBoundingClientRect().bottom)+margin
+   const available=innerHeight-top-margin
+   const viewport=document.documentElement.clientWidth,cx=box.left+box.width/2,cy=box.top+box.height/2
+   // Los centros de ambas portadas contiguas deben quedar al alcance del ratón.
+   const room=Math.min(cx,viewport-cx)-margin+box.width*.98
+   const ideal=card.closest('.sx-vertical')?box.width*1.96:Math.max(330,box.width*1.42)
+   const width=Math.min(viewport-2*margin,510,Math.max(272,Math.min(room,ideal,(available-150)*16/9)))
+   panel.style.width=width+'px'
+   document.body.append(panel)
+   const h=panel.offsetHeight
+   const left=Math.max(margin,Math.min(cx-width/2,viewport-width-margin))
+   const bottom=Math.max(margin,innerHeight-h-margin)
+   const y=Math.min(bottom,Math.max(top,cy-h/2))
+   panel.style.left=left+'px'
+   panel.style.top=y+'px'
+   panel.style.setProperty('--sx-origin',(cx-left)+'px '+(cy-y)+'px')
+   card.classList.add('sx-expanded')
+   panel.onpointerleave=e=>{if(preview===job&&!card.contains(e.relatedTarget))stopPreview()}
   }
   function previewTile(e){
    const tile=e.target.closest('.sx-tile')
-   if(!tile||tile===preview?.tile||tile.contains(e.relatedTarget)||!canPlay()||
+   if(!tile||tile===preview?.tile||tile.contains(e.relatedTarget)||!canPlay()||document.hidden||modal.open||player.open||
       e.pointerType==='touch'||!hover.matches||reduced.matches||navigator.connection?.saveData)return
    const x=byId.get(tile.dataset.play||tile.dataset.series)
-   if(!x?.frame)return
+   if(!x)return
    stopPreview()
-   const job=preview={tile}
+   const job=preview={tile,card:tile.closest('.sx-card')}
    rotation()
-   const valid=()=>preview===job&&tile.isConnected&&tile.matches(':hover')&&!document.hidden&&!modal.open&&!player.open&&canPlay()
+   const valid=()=>preview===job&&tile.isConnected&&!document.hidden&&!modal.open&&!player.open&&canPlay()
    const end=()=>{if(preview===job)stopPreview()}
    function show(n){
     if(!valid())return end()
@@ -426,16 +472,18 @@ window.SxCatalog={
      if(!valid())return end()
      job.layer?.remove()
      job.layer=img
-     tile.classList.add('sx-previewing')
-     tile.querySelector('.sx-thumb').append(img)
+     job.art.append(img)
      requestAnimationFrame(()=>img.classList.add('loaded'))
-     hoverTimer=setTimeout(()=>n===1?show(2):end(),2250)
+     if(n===1)hoverTimer=setTimeout(()=>show(2),2800)
     }
-    img.onerror=()=>n===1?show(2):end()
+    img.onerror=()=>{if(n===1)show(2)}
     img.src=address('scene/'+x.id+'/'+n)
    }
    function clipPreview(){
-    if(!valid())return end()
+    if(!valid()||!tile.matches(':hover'))return end()
+    expandPreview(job,x)
+    if(!x.frame&&!x.compat)return
+    const replay=job.panel.querySelector('.sx-peek-replay')
     const clip=job.clip=document.createElement('video')
     clip.muted=clip.defaultMuted=clip.playsInline=clip.disablePictureInPicture=true
     clip.className='sx-preview'
@@ -444,29 +492,47 @@ window.SxCatalog={
      if(!job.clip||preview!==job)return
      clearTimeout(hoverTimer)
      clearClip(job)
-     show(1)
+     job.art.classList.remove('sx-previewing')
+     replay.hidden=true
+     if(x.frame)show(1)
     }
     clip.onplaying=()=>{
      if(!valid())return end()
      clearTimeout(hoverTimer)
-     tile.classList.add('sx-previewing')
-     hoverTimer=setTimeout(end,14000)
+     job.art.classList.add('sx-previewing')
     }
     clip.onerror=fallback
-    clip.onended=end
-    tile.querySelector('.sx-thumb').append(clip)
-    hoverTimer=setTimeout(fallback,4800)
+    clip.onended=()=>{replay.hidden=false}
+    replay.onclick=()=>{
+     replay.hidden=true
+     clip.currentTime=0
+     clip.play().catch(fallback)
+    }
+    job.art.append(clip)
+    hoverTimer=setTimeout(fallback,19000)
     clip.src=address('preview/'+x.id)
     clip.play().catch(fallback)
    }
-   hoverTimer=setTimeout(clipPreview,650)
+   job.start=clipPreview
+   hoverTimer=setTimeout(clipPreview,400)
   }
   rows.addEventListener('pointerover',previewTile)
   rows.addEventListener('pointerout',e=>{
-   if(preview?.tile.contains(e.target)&&!preview.tile.contains(e.relatedTarget))stopPreview()
+   if(!preview?.card.contains(e.target)||preview.panel?.contains(e.relatedTarget))return
+   if(!(preview.panel?preview.card:preview.tile).contains(e.relatedTarget))stopPreview()
   })
-  rows.addEventListener('scroll',stopPreview,{capture:true,passive:true})
-  window.addEventListener('scroll',stopPreview,{passive:true})
+  function scrollPreview(){
+   if(!preview)return
+   if(preview.panel)return stopPreview()
+   // Esperar a que termine el desplazamiento, aunque el ratón no vuelva a moverse.
+   clearTimeout(hoverTimer)
+   hoverTimer=setTimeout(preview.start,400)
+  }
+  rows.addEventListener('scroll',scrollPreview,{capture:true,passive:true})
+  window.addEventListener('scroll',scrollPreview,{passive:true})
+  window.addEventListener('resize',stopPreview)
+  window.addEventListener('blur',stopPreview)
+  window.addEventListener('pagehide',stopPreview)
   function advanceScene(){
    const art=modal.querySelector('.sx-detail-art'),b=art?.querySelector('.sx-scene-next')
    if(!b||b.disabled||!openInfo?.frame||!canPlay())return
@@ -642,6 +708,7 @@ window.SxCatalog={
   }
   $('#closeQuery').onclick=()=>go(page)
   document.addEventListener('keydown',e=>{
+   if(preview?.panel&&e.key==='Escape'){stopPreview();return}
    if(e.key==='Escape'&&!$('#player').open&&!modal.open&&!search.hidden)go(page)
   })
   document.addEventListener('click',e=>{

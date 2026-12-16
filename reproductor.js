@@ -10,6 +10,7 @@ window.SxPlayer=(()=>{
   replay:'<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .5 6"/>',
   sound:'<path d="M3 9h4l5-4.5v15L7 15H3zM15.6 8.4a5 5 0 0 1 0 7.2M18.6 5.3a9.3 9.3 0 0 1 0 13.4"/>',
   muted:'<path d="M3 9h4l5-4.5v15L7 15H3zM16.5 9.5l5 5m0-5-5 5"/>',
+  brightness:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   speed:'<path d="M5 18.7a9.5 9.5 0 1 1 14 0M12 12l4-5.2"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
   subtitles:'<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6l-4 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M6.5 10H9m3 0h5.5m-11 4h6m3 0h2" stroke-width="1.5"/>',
   quality:'<path d="M3 6h10m5 0h3M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="15.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/>',
@@ -52,6 +53,13 @@ window.SxPlayer=(()=>{
    <div class="sx-gesture" aria-hidden="true"></div>
    <div class="sx-loading" role="status" aria-label="Cargando video" hidden></div>
    <div class="sx-feedback" role="status" aria-live="polite"></div>
+   <div class="sx-level" aria-hidden="true" hidden>
+    <span class="sx-level-icon"></span>
+    <span class="sx-level-label"></span>
+    <span class="sx-level-value"></span>
+    <span class="sx-level-track"></span>
+   </div>
+   <div class="sx-level-notice" role="status" aria-live="polite"></div>
    <div class="sx-controls">
     <div class="sx-timeline">
      <div class="sx-track"><i></i></div>
@@ -124,6 +132,8 @@ window.SxPlayer=(()=>{
   const sendForm=find('.sx-send'),tvCode=find('#sx-tv-code'),submit=find('.sx-submit')
   const sendStatus=find('.sx-send-status'),mirror=find('.sx-mirror')
   const loading=find('.sx-loading'),feedback=find('.sx-feedback')
+  const level=find('.sx-level'),levelIcon=find('.sx-level-icon'),levelNotice=find('.sx-level-notice')
+  const levelLabel=find('.sx-level-label'),levelValue=find('.sx-level-value')
   const root=document,stop=new AbortController()
   const on=(target,event,handler)=>target.addEventListener(event,handler,{signal:stop.signal})
   const pipSupported=!!(root.pictureInPictureEnabled&&video.requestPictureInPicture&&!video.disablePictureInPicture)
@@ -133,6 +143,7 @@ window.SxPlayer=(()=>{
   let options={},preview=null,showRemaining=false,subtitles=true,rate=1
   let idleTimer,busyTimer,feedbackTimer,tapTimer,touchAt=0,previousTap=null,mouseTimer
   let lastVolume=1,dragging=false
+  let adjustment=null,levelTimer,brightness=1,originalFilter=null
   let panel='',nextTimer,remaining=0,previousSubtitle='off'
   let thumbTimer,inFlight,wanted=null,failures=0
   const frames=new Map()
@@ -210,10 +221,89 @@ window.SxPlayer=(()=>{
    }else video.muted=true
   }
   function setVolume(value){
-   video.volume=clamp(value,0,1)
-   video.muted=value<=0
+   const target=clamp(value,0,1)
+   // En algunos móviles el volumen lo controla exclusivamente el sistema.
+   try{video.volume=target}catch{}
+   if(target>0&&Math.abs(video.volume-target)>.01){syncAudio();return false}
+   video.muted=target===0
    syncAudio()
+   return true
   }
+  function endLevel(){
+   if(level.hidden)return
+   levelNotice.textContent=levelLabel.textContent+' '+levelValue.textContent
+   clearTimeout(levelTimer)
+   levelTimer=setTimeout(()=>level.hidden=true,850)
+  }
+  function adjust(kind,value,keyboard=false){
+   const light=kind==='brightness'
+   value=Math.round(clamp(value,light ? .25 : 0,light ? 1.5 : 1)*100)/100
+   if(light){
+    if(originalFilter===null)originalFilter=video.style.filter||''
+    brightness=value
+    video.style.filter=brightness===1?originalFilter:'brightness('+Math.round(value*100)+'%)'
+   }else if(!setVolume(value)){
+    level.hidden=true
+    report('Usa los botones de volumen de tu dispositivo')
+    return
+   }
+   clearTimeout(levelTimer)
+   feedback.textContent=''
+   const icon=light?'brightness':value?'sound':'muted'
+   if(levelIcon.dataset.icon!==icon){
+    levelIcon.dataset.icon=icon
+    levelIcon.innerHTML=svg(icon)
+   }
+   level.dataset.kind=kind
+   levelLabel.textContent=light?'Brillo':'Volumen'
+   levelValue.textContent=Math.round(value*100)+' %'
+   level.style.setProperty('--sx-level',value/(light?1.5:1)*100+'%')
+   level.hidden=false
+   if(keyboard)endLevel()
+  }
+  function resetLevel(restore=false){
+   clearTimeout(levelTimer)
+   level.hidden=true
+   levelNotice.textContent=''
+   adjustment=null
+   if(restore&&originalFilter!==null){
+    video.style.filter=originalFilter
+    originalFilter=null
+    brightness=1
+   }
+  }
+  // El lado se decide al empezar y nunca cambia al cruzar la mitad.
+  // Solo la capa del video captura el puntero, sin interferir con los botones.
+  on(gesture,'pointerdown',e=>{
+   if(fullscreen()!==screen||panel||dragging||!error.hidden||!player.open||e.button!==0||!e.isPrimary)return
+   const box=gesture.getBoundingClientRect()
+   const left=e.clientX-box.left<box.width/2
+   adjustment={id:e.pointerId,x:e.clientX,y:e.clientY,span:Math.max(120,box.height*.65),
+    kind:left?'brightness':'volume',start:left?brightness:video.muted?0:video.volume}
+   try{gesture.setPointerCapture(e.pointerId)}catch{}
+  })
+  on(gesture,'pointermove',e=>{
+   const a=adjustment
+   if(!a||a.id!==e.pointerId||fullscreen()!==screen)return
+   const dx=Math.abs(e.clientX-a.x),dy=a.y-e.clientY
+   if(!a.axis){
+    if(Math.max(dx,Math.abs(dy))<10)return
+    a.axis=Math.abs(dy)>dx?'vertical':'horizontal'
+    clearTimeout(mouseTimer);clearTimeout(tapTimer);previousTap=null
+   }
+   if(a.axis==='vertical')adjust(a.kind,a.start+dy/a.span)
+  })
+  function finishAdjustment(e){
+   if(!adjustment||adjustment.id!==e.pointerId)return false
+   const {axis}=adjustment
+   adjustment=null
+   if(!axis)return false
+   touchAt=Date.now()
+   if(axis==='vertical')endLevel()
+   return true
+  }
+  on(gesture,'pointercancel',finishAdjustment)
+  on(gesture,'lostpointercapture',finishAdjustment)
   function setSubtitles(){
    if(options.media)return
    buttons.subtitles.hidden=!options.hasSub
@@ -498,7 +588,10 @@ window.SxPlayer=(()=>{
   on(time,'click',()=>{showRemaining=!showRemaining;renderTime()})
   function syncScreen(){
    const full=fullscreen()===screen||video.webkitDisplayingFullscreen
+   screen.classList.toggle('sx-adjustable',fullscreen()===screen)
+   if(fullscreen()!==screen)resetLevel(true)
    decorate(buttons.full,full?'leave':'fullscreen',full?'Salir de pantalla completa (F)':'Pantalla completa (F)')
+   if(fullscreen()===screen)buttons.full.title+=' · Desliza arriba o abajo. Brillo a la izquierda y volumen a la derecha.'
    buttons.pip.setAttribute('aria-pressed',String(root.pictureInPictureElement===video))
    if(player.open)show()
   }
@@ -589,6 +682,7 @@ window.SxPlayer=(()=>{
   on(screen,'focusin',e=>{if(e.target!==screen)show()})
   on(screen,'focusout',()=>{if(player.open)show()})
   on(gesture,'pointerup',e=>{
+   if(finishAdjustment(e))return
    if(e.pointerType==='mouse'||!e.isPrimary)return
    touchAt=Date.now()
    clearTimeout(tapTimer)
@@ -630,6 +724,13 @@ window.SxPlayer=(()=>{
    if(!error.hidden||panel)return
    if(e.target===volume&&['arrowup','arrowdown','arrowleft','arrowright','home','end'].includes(key))return
    if(key===' '&&e.target.closest?.('button:focus-visible'))return
+   if(fullscreen()===screen&&(key==='arrowup'||key==='arrowdown')){
+    const step=key==='arrowup' ? .05 : -.05
+    e.preventDefault()
+    adjust(e.shiftKey?'brightness':'volume',(e.shiftKey?brightness:video.muted?0:video.volume)+step,true)
+    show()
+    return
+   }
    const shortcuts={
     ' ':togglePlay,k:togglePlay,m:mute,f:toggleFull,c:toggleSubtitles,
     arrowleft:()=>skip(-10),j:()=>skip(-10),arrowright:()=>skip(10),l:()=>skip(10),
@@ -663,7 +764,7 @@ window.SxPlayer=(()=>{
   }
   function clear(){
    for(const timer of [idleTimer,busyTimer,feedbackTimer,tapTimer,mouseTimer])clearTimeout(timer)
-   stopNext();closeTip();frames.clear();failures=0;resetSend()
+   stopNext();closeTip();frames.clear();failures=0;resetSend();resetLevel()
    if(inFlight){inFlight.onload=inFlight.onerror=null;inFlight.removeAttribute('src');inFlight=null}
    dragging=false;preview=null;previousTap=null
    panel='';previousSubtitle='off'
@@ -681,6 +782,7 @@ window.SxPlayer=(()=>{
    syncMedia();sync();syncScreen();show()
   }
   function closed(){
+   resetLevel(true)
    if(fullscreen()===screen&&leave)Promise.resolve(leave.call(root)).catch(()=>{})
    if(root.pictureInPictureElement===video)root.exitPictureInPicture().catch(()=>{})
    clear()
