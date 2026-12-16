@@ -12,6 +12,8 @@ window.SxPlayer=(()=>{
   muted:'<path d="M3 9h4l5-4.5v15L7 15H3zM16.5 9.5l5 5m0-5-5 5"/>',
   speed:'<path d="M5 18.7a9.5 9.5 0 1 1 14 0M12 12l4-5.2"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
   subtitles:'<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6l-4 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M6.5 10H9m3 0h5.5m-11 4h6m3 0h2" stroke-width="1.5"/>',
+  quality:'<path d="M3 6h10m5 0h3M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="15.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/>',
+  cast:'<path d="M2.5 8V5.5a1.5 1.5 0 0 1 1.5-1.5h16a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-5M2.5 11a9 9 0 0 1 9 9m-9-5a5 5 0 0 1 5 5"/><circle cx="3" cy="19.5" r="1" fill="currentColor" stroke="none"/>',
   pip:'<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor" stroke="none"/>',
   fullscreen:'<path d="M3.5 9V3.5H9m6 0h5.5V9m0 6v5.5H15m-6 0H3.5V15"/>',
   leave:'<path d="M3.5 9H9V3.5m6 0V9h5.5m0 6H15v5.5m-6 0V15H3.5"/>',
@@ -31,7 +33,7 @@ window.SxPlayer=(()=>{
  const positive=n=>Number.isFinite(n)&&n>0?n:0
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  const speedLabel=rate=>String(rate).replace('.',',')+'×'
- function create({player,video,onClose,onNext,onCompat,onSeek}){
+ function create({player,video,onClose,onNext,onCompat,onSeek,onSelect,onSend}){
   const get=selector=>player.querySelector(selector)
   const back=get('.top .back'),title=get('#now'),compat=get('#compat'),next=get('#next')
   const error=get('#playerror'),errorBack=get('#playerror .back')
@@ -53,7 +55,7 @@ window.SxPlayer=(()=>{
    <div class="sx-controls">
     <div class="sx-timeline">
      <div class="sx-track"><i></i></div>
-     <span class="sx-time-tip" aria-hidden="true" hidden></span>
+     <span class="sx-time-tip" aria-hidden="true" hidden><span class="sx-thumb"></span><span class="sx-tip-time"></span></span>
      <input class="sx-position" type="range" aria-label="Posición de reproducción" min="0" max="1" step="0.1" value="0" disabled>
     </div>
     <div class="sx-player-row">
@@ -71,14 +73,42 @@ window.SxPlayer=(()=>{
      </button>
      <div class="sx-tools">
       ${button('next','next','Siguiente episodio')}
-      ${button('subtitles','subtitles','Subtítulos (C)')}
+      ${button('subtitles','subtitles','Audio y subtítulos (C)')}
+      ${button('quality','quality','Calidad de video')}
       ${button('speed','speed','Velocidad de reproducción')}
       ${button('pip','pip','Imagen en imagen')}
       ${button('full','fullscreen','Pantalla completa (F)')}
      </div>
     </div>
    </div>
-   <div id="sx-rates" class="sx-rates" role="group" aria-label="Velocidad de reproducción" hidden>
+   ${button('cast','cast','Ver en TV')}
+   <button type="button" class="sx-skip" hidden>${svg('next')}Saltar introducción</button>
+   <div class="sx-countdown" role="group" aria-label="Reproducción automática" hidden>
+    <div role="status"><small>Siguiente episodio</small><strong></strong></div>
+    <div><button type="button" class="sx-cancel">Cancelar</button><button type="button" class="sx-continue" aria-label="Reproducir siguiente episodio ahora">${svg('play')}<span></span></button></div>
+   </div>
+   <div id="sx-tracks" class="sx-panel sx-tracks" role="group" aria-label="Audio y subtítulos" hidden></div>
+   <div id="sx-quality" class="sx-panel" role="group" aria-label="Calidad de video" hidden></div>
+   <div id="sx-cast" class="sx-panel" role="group" aria-label="Ver en TV" hidden>
+    <strong>Ver en TV</strong>
+    <form class="sx-send" hidden novalidate>
+     <p>En la TV, abre Sxmedia con el mismo perfil y elige <b>Mi cuenta → Recibir en TV</b>.</p>
+     <label for="sx-tv-code">Código de la TV</label>
+     <div>
+      <input id="sx-tv-code" type="text" inputmode="numeric" enterkeyhint="send" autocomplete="off" placeholder="000000" pattern="[0-9]{6}" minlength="6" maxlength="6" required aria-describedby="sx-tv-hint">
+      <button type="submit" class="sx-submit">Enviar a TV</button>
+     </div>
+     <small id="sx-tv-hint">Seis dígitos, un solo uso. Válido por 5 minutos.</small>
+    </form>
+    <p class="sx-send-status" role="status" aria-live="polite"></p>
+    <button type="button" class="sx-receiver" hidden>Elegir dispositivo</button>
+    <details class="sx-mirror">
+     <summary>Duplicar la pantalla</summary>
+     <p></p><small></small>
+    </details>
+    <button type="button" class="sx-done">Entendido</button>
+   </div>
+   <div id="sx-rates" class="sx-panel sx-rates" role="group" aria-label="Velocidad de reproducción" hidden>
     <strong>Velocidad de reproducción</strong>
     <div>${[.5,.75,1,1.25,1.5,2].map(r=>'<button type="button" data-rate="'+r+'">'+speedLabel(r)+'</button>').join('')}</div>
    </div>`
@@ -87,6 +117,12 @@ window.SxPlayer=(()=>{
   const gesture=find('.sx-gesture'),position=find('.sx-position'),timeline=find('.sx-timeline')
   const time=find('.sx-time'),elapsed=find('.sx-elapsed'),total=find('.sx-duration')
   const volume=find('.sx-volume'),tip=find('.sx-time-tip'),rates=find('.sx-rates')
+  const thumb=find('.sx-thumb'),tipTime=find('.sx-tip-time'),skipIntro=find('.sx-skip')
+  const countdown=find('.sx-countdown'),cancelNext=find('.sx-cancel'),runNext=find('.sx-continue')
+  const panels={speed:rates,subtitles:find('#sx-tracks'),quality:find('#sx-quality'),cast:find('#sx-cast')}
+  const receiver=find('.sx-receiver'),done=find('.sx-done')
+  const sendForm=find('.sx-send'),tvCode=find('#sx-tv-code'),submit=find('.sx-submit')
+  const sendStatus=find('.sx-send-status'),mirror=find('.sx-mirror')
   const loading=find('.sx-loading'),feedback=find('.sx-feedback')
   const root=document,stop=new AbortController()
   const on=(target,event,handler)=>target.addEventListener(event,handler,{signal:stop.signal})
@@ -97,6 +133,9 @@ window.SxPlayer=(()=>{
   let options={},preview=null,showRemaining=false,subtitles=true,rate=1
   let idleTimer,busyTimer,feedbackTimer,tapTimer,touchAt=0,previousTap=null,mouseTimer
   let lastVolume=1,dragging=false
+  let panel='',nextTimer,remaining=0,previousSubtitle='off'
+  let thumbTimer,inFlight,wanted=null,failures=0
+  const frames=new Map()
   // Durante un salto hacia atrás el anfitrión puede anticipar la nueva
   // posición mediante un desfase negativo antes de cambiar la fuente.
   const offset=()=>options.compatible&&Number.isFinite(options.offset)?options.offset:0
@@ -120,22 +159,34 @@ window.SxPlayer=(()=>{
    busyTimer=setTimeout(()=>{if(player.open&&error.hidden)loading.hidden=false},400)
   }
   function hide(){
-   if(!rates.hidden||dragging||!error.hidden||video.ended)return
+   if(panel||dragging||!error.hidden||video.ended)return
+   closeTip()
    screen.classList.add('sx-sleep')
   }
   function show(){
    clearTimeout(idleTimer)
    screen.classList.remove('sx-sleep')
-   if(!video.paused&&!video.ended&&rates.hidden&&!dragging){
+   if(!video.paused&&!video.ended&&!panel&&!dragging){
     idleTimer=setTimeout(()=>{
      if(!screen.querySelector('button:focus-visible,input:focus-visible'))hide()
     },3000)
    }
   }
-  function setRates(open,focus=false){
-   rates.hidden=!open
-   buttons.speed.setAttribute('aria-expanded',String(open))
-   if(focus)(open?rates.querySelector('[aria-pressed=true]'):buttons.speed)?.focus()
+  function setPanel(name='',focus=false){
+   const previous=panel
+   panel=name
+   for(const [id,box] of Object.entries(panels)){
+    box.hidden=id!==panel
+    buttons[id].setAttribute('aria-expanded',String(id===panel))
+   }
+   if(previous==='cast'&&panel!=='cast'&&!submit.disabled)resetSend()
+   if(panel){
+    closeTip()
+    if(!countdown.hidden)stopNext(true)
+    if(panel==='cast')setupTv()
+    if(focus&&panel==='cast')(!sendForm.hidden&&!submit.disabled?tvCode:!receiver.hidden?receiver:done).focus()
+    else if(focus)(panels[panel].querySelector('[aria-pressed=true]')||panels[panel].querySelector('button:not([hidden]):not(:disabled)'))?.focus()
+   }else if(focus)buttons[previous]?.focus()
    show()
   }
   function syncRate(){
@@ -164,6 +215,7 @@ window.SxPlayer=(()=>{
    syncAudio()
   }
   function setSubtitles(){
+   if(options.media)return
    buttons.subtitles.hidden=!options.hasSub
    buttons.subtitles.setAttribute('aria-pressed',String(subtitles))
    for(const t of Array.from(video.textTracks||[])){
@@ -174,9 +226,158 @@ window.SxPlayer=(()=>{
    }
   }
   function toggleSubtitles(){
+   if(options.media){
+    const {subtitles:list,subtitleIndex}=options.media
+    const enabled=list.filter(t=>!t.disabled)
+    if(!enabled.length){report('No hay subtítulos disponibles');return}
+    const value=subtitleIndex==='off'?(enabled.find(t=>t.id===previousSubtitle)||enabled[0]).id:'off'
+    onSelect?.('subtitle',value)
+    report(value==='off'?'Subtítulos desactivados':'Subtítulos activados')
+    return
+   }
    if(!options.hasSub)return
    subtitles=!subtitles;setSubtitles()
    report(subtitles?'Subtítulos activados':'Subtítulos desactivados')
+  }
+  function heading(parent,label){
+   const title=document.createElement('strong')
+   title.textContent=label
+   parent.append(title)
+  }
+  function choice(parent,type,id,label,active,disabled=false){
+   const b=document.createElement('button')
+   b.type='button'
+   b.dataset.choice=type
+   b.dataset.value=id
+   b.textContent=label
+   b.disabled=disabled
+   b.setAttribute('aria-pressed',String(id===active))
+   parent.append(b)
+  }
+  function syncMedia(){
+   compat.hidden=!options.canCompat
+   compat.setAttribute('aria-pressed',String(!!options.compatible))
+   compat.title=options.compatible?'Volver al original':'Modo compatible'
+   compat.setAttribute('aria-label',compat.title)
+   compat.innerHTML=svg('compat')+'<span>'+compat.title+'</span>'
+   buttons.quality.hidden=!options.canCompat||!options.media
+   if(!options.media){setSubtitles();return}
+   const {audio,subtitles,qualities,quality,resolution,audioIndex,subtitleIndex,pending}=options.media
+   if(subtitleIndex!=='off')previousSubtitle=subtitleIndex
+   const menu=panels.subtitles,qualityMenu=panels.quality
+   buttons.subtitles.hidden=!audio.length&&!subtitles.length
+   buttons.subtitles.setAttribute('aria-pressed',String(subtitleIndex!=='off'))
+   menu.replaceChildren()
+   if(audio.length){
+    const column=document.createElement('div')
+    heading(column,'Audio')
+    const standard=audio.find(t=>t.default)||audio[0]
+    for(const track of audio){
+     const id=track===standard?'auto':track.id
+     choice(column,'audio',id,track.label||'Pista '+(+track.id+1),audioIndex)
+    }
+    menu.append(column)
+   }
+   if(subtitles.length){
+    const column=document.createElement('div')
+    heading(column,'Subtítulos')
+    choice(column,'subtitle','off','Desactivados',subtitleIndex)
+    for(const track of subtitles){
+     const label=(track.label||'Pista '+(+track.id+1))+(track.disabled?' · No compatible':'')
+     choice(column,'subtitle',track.id,label,subtitleIndex,track.disabled)
+    }
+    menu.append(column)
+   }
+   qualityMenu.replaceChildren()
+   heading(qualityMenu,'Calidad de video')
+   const actual=resolution?resolution+'p':options.compatible?'Modo compatible':'Original'
+   choice(qualityMenu,'quality','auto',quality==='auto'?'Automática · '+actual:'Automática',quality)
+   choice(qualityMenu,'quality','original','Original',quality)
+   if(pending)heading(qualityMenu,'Comprobando resoluciones…')
+   else for(const h of [...qualities].reverse())choice(qualityMenu,'quality',String(h),h+'p',quality)
+   const caption=document.createElement('small')
+   caption.textContent=quality==='auto'?'La calidad se ajusta según tu conexión.':'Usa Automática para adaptar la calidad a tu conexión.'
+   qualityMenu.append(caption)
+   buttons.quality.title='Calidad de video · '+(quality==='auto'?'Automática':actual)
+   buttons.quality.setAttribute('aria-label',buttons.quality.title)
+  }
+  // Solo los cortos públicos de esta página se pueden entregar a un receptor.
+  // La duplicación de pantalla mantiene los medios privados en el navegador.
+  function publicClip(){
+   if(options.privateMedia||video.disableRemotePlayback)return false
+   try{
+    return ['Orbita','Bosque','Marea','Eclipse'].some(id=>video.src===new URL('./cortos/'+id+'.mp4',location.href).href)
+   }catch{return false}
+  }
+  function resetSend(){
+   tvCode.value=''
+   tvCode.removeAttribute('aria-invalid')
+   tvCode.disabled=submit.disabled=false
+   submit.textContent='Enviar a TV'
+   sendStatus.textContent=''
+   sendStatus.dataset.state=''
+  }
+  async function sendVideo(e){
+   e.preventDefault()
+   if(!options.canSend||!onSend||submit.disabled||sendForm.hidden)return
+   const code=tvCode.value.trim()
+   if(!/^[0-9]{6}$/.test(code)){
+    tvCode.setAttribute('aria-invalid','true')
+    sendStatus.dataset.state='error'
+    sendStatus.textContent='Escribe los seis dígitos que aparecen en tu TV.'
+    tvCode.focus()
+    return
+   }
+   const current=options
+   tvCode.removeAttribute('aria-invalid')
+   tvCode.disabled=submit.disabled=true
+   submit.textContent='Enviando…'
+   sendStatus.textContent=''
+   try{
+    await onSend(code)
+    if(current!==options||!player.open)return
+    sendForm.hidden=true
+    sendStatus.dataset.state='ok'
+    sendStatus.textContent='Video enviado. Continúa la reproducción con el control de tu TV.'
+    if(panel==='cast')done.focus()
+    else report('Video enviado a la TV')
+   }catch(err){
+    if(current!==options||!player.open)return
+    sendStatus.dataset.state='error'
+    sendStatus.textContent=err?.message||'No se pudo enviar. Comprueba el código y el perfil de la TV.'
+    if(panel!=='cast')report('No se pudo enviar a la TV')
+   }finally{
+    if(current===options){
+     tvCode.value=''
+     tvCode.disabled=submit.disabled=false
+     submit.textContent='Enviar a TV'
+    }
+   }
+  }
+  function setupTv(){
+   sendForm.hidden=!options.canSend||!onSend||sendStatus.dataset.state==='ok'
+   mirror.open=!options.canSend
+   const apple=typeof video.webkitShowPlaybackTargetPicker==='function'
+   receiver.hidden=!publicClip()||!(apple||video.remote?.prompt)
+   receiver.textContent=apple?'Elegir TV con AirPlay':'Elegir dispositivo'
+   const ua=window.navigator?.userAgent||''
+   const guide=/iPhone|iPad|iPod|Macintosh/.test(ua)
+    ?'En el Centro de control, abre «Duplicar pantalla» y elige tu TV.'
+    :/Android/.test(ua)?'Abre los ajustes rápidos y elige «Transmitir pantalla» o «Smart View». Selecciona tu TV.'
+    :/Windows/.test(ua)?'Pulsa Windows + K y elige una pantalla inalámbrica. También puedes transmitir esta pestaña desde el menú de Chrome.'
+    :'Abre el menú del navegador, busca «Transmitir» y elige esta pestaña. También puedes duplicar la pantalla desde el sistema.'
+   mirror.querySelector('p').textContent=guide
+   mirror.querySelector('small').textContent='Conecta ambos dispositivos a la misma red. '+(options.privateMedia?'Al duplicar, tu sesión sigue en este dispositivo. Oculta las notificaciones antes de empezar.':'')
+  }
+  async function sendToTv(){
+   if(!publicClip())return
+   try{
+    if(video.webkitShowPlaybackTargetPicker)video.webkitShowPlaybackTargetPicker()
+    else await video.remote.prompt()
+    setPanel()
+   }catch(e){
+    if(e.name!=='NotAllowedError')mirror.querySelector('small').textContent='No se encontró un receptor. Prueba a duplicar la pantalla.'
+   }
   }
   function syncPlay(){
    const paused=video.paused
@@ -191,6 +392,8 @@ window.SxPlayer=(()=>{
   function renderTime(){
    const length=duration(),at=clamp(preview??now(),0,length||Infinity)
    const ready=canSeek()
+   const intro=positive(options.introEnd)
+   skipIntro.hidden=!(intro&&intro<length&&now()<intro&&!video.ended&&video.readyState>0)
    position.disabled=!length
    buttons.rewind.disabled=buttons.forward.disabled=!ready
    timeline.classList.toggle('sx-unknown',!length)
@@ -210,11 +413,13 @@ window.SxPlayer=(()=>{
    }
    timeline.style.setProperty('--sx-buffered',percent(ahead))
    elapsed.textContent=clock(at)
-   total.textContent=length?' / '+(showRemaining?'−'+clock(length-at):clock(length)):''
+   total.textContent=length?(showRemaining?'−'+clock(length-at):clock(length)):''
+   time.classList.toggle('sx-remaining',showRemaining&&!!length)
    time.setAttribute('aria-label',clock(at)+(length?' de '+clock(length)+'. Quedan '+clock(length-at):''))
   }
   function seek(seconds){
    if(!canSeek()||!Number.isFinite(seconds))return
+   stopNext()
    const target=clamp(seconds,0,duration()||Infinity)
    if(onSeek)onSeek(target)
    else video.currentTime=target
@@ -225,15 +430,54 @@ window.SxPlayer=(()=>{
    seek(now()+delta)
    report((delta>0?'+':'−')+Math.abs(delta)+' s',delta>0?'right':'left')
   }
+  // Una sola extracción en curso. Al arrastrar se solicita únicamente el
+  // último fotograma pendiente, con caché limitada al título abierto.
+  function loadThumbnail(){
+   if(inFlight||wanted===null||failures>=3||tip.hidden||frames.has(wanted))return
+   const second=wanted,img=document.createElement('img')
+   inFlight=img
+   img.alt='';img.decoding='async';img.draggable=false
+   img.onload=img.onerror=e=>{
+    if(inFlight!==img)return
+    inFlight=null
+    img.onload=img.onerror=null
+    const valid=e.type==='load'
+    frames.set(second,valid?img:null)
+    if(frames.size>18)frames.delete(frames.keys().next().value)
+    if(!valid)failures++
+    if(wanted===second&&valid&&!tip.hidden)thumb.replaceChildren(img)
+    if(wanted!==second)loadThumbnail()
+   }
+   try{img.src=options.thumbnail(second)}
+   catch{img.onerror({type:'error'})}
+  }
+  function closeTip(){
+   clearTimeout(thumbTimer)
+   wanted=null
+   tip.hidden=true
+   thumb.replaceChildren()
+  }
   function tooltip(t){
    if(!duration())return
    tip.hidden=false
    tip.style.setProperty('--sx-pointer',clamp(t/duration()*100,0,100)+'%')
-   tip.textContent=clock(t)
+   tipTime.textContent=clock(t)
+   if(!options.thumbnail||failures>=3)return
+   const step=duration()>300?5:1
+   const second=clamp(Math.floor(t/step)*step,0,Math.min(604799,Math.ceil(duration())-1))
+   if(wanted===second)return
+   wanted=second
+   clearTimeout(thumbTimer)
+   const frame=frames.get(second)
+   if(frame)thumb.replaceChildren(frame)
+   else{
+    thumb.replaceChildren()
+    if(frame===undefined)thumbTimer=setTimeout(loadThumbnail,130)
+   }
   }
   function finishDrag(confirm){
    const target=preview
-   dragging=false;preview=null;tip.hidden=true
+   dragging=false;preview=null;closeTip()
    if(confirm&&target!==null)seek(target)
    else renderTime()
    show()
@@ -243,7 +487,7 @@ window.SxPlayer=(()=>{
    const box=position.getBoundingClientRect()
    tooltip(preview??duration()*clamp((e.clientX-box.left)/box.width,0,1))
   })
-  on(position,'pointerleave',()=>{if(!dragging)tip.hidden=true})
+  on(position,'pointerleave',()=>{if(!dragging)closeTip()})
   on(position,'input',()=>{preview=+position.value;tooltip(preview);renderTime()})
   // El arrastre nunca inicia una conversión. Solo se confirma el destino final.
   on(position,'change',()=>{if(!dragging&&preview!==null)finishDrag(true)})
@@ -276,15 +520,57 @@ window.SxPlayer=(()=>{
     else await video.requestPictureInPicture()
    }catch{report('Imagen en imagen no disponible')}
   }
-  const close=()=>onClose?onClose():player.close()
-  const nextEpisode=()=>{if(options.hasNext)onNext?.()}
+  function stopNext(offer=false){
+   clearTimeout(nextTimer)
+   countdown.hidden=true
+   if(options.autoNext)next.hidden=!(offer&&video.ended&&options.hasNext)
+  }
+  const close=()=>{stopNext();onClose?onClose():player.close()}
+  const nextEpisode=()=>{stopNext();if(options.hasNext)onNext?.()}
+  function countdownTick(){
+   if(countdown.hidden||!player.open||!video.ended)return
+   if(document.hidden){stopNext(true);return}
+   if(remaining<=0){nextEpisode();return}
+   runNext.querySelector('span').textContent='Ver ahora · '+remaining+' s'
+   countdown.style.setProperty('--sx-count',remaining/8*100+'%')
+   remaining--
+   nextTimer=setTimeout(countdownTick,1000)
+  }
+  function beginNext(){
+   if(!options.autoNext||!options.hasNext||!player.open)return
+   if(submit.disabled){stopNext(true);return}
+   stopNext()
+   setPanel()
+   countdown.querySelector('strong').textContent=options.nextTitle||''
+   countdown.hidden=false
+   remaining=8
+   countdownTick()
+  }
   const actions={
    play:togglePlay,rewind:()=>skip(-10),forward:()=>skip(10),mute,
-   next:nextEpisode,subtitles:toggleSubtitles,
-   speed:e=>setRates(rates.hidden,e.detail===0),pip:togglePip,full:toggleFull
+   next:nextEpisode,pip:togglePip,full:toggleFull
+  }
+  for(const [name,box] of Object.entries(panels)){
+   buttons[name].setAttribute('aria-controls',box.id)
+   actions[name]=e=>{
+    if(name==='subtitles'&&!options.media){toggleSubtitles();return}
+    setPanel(panel===name?'':name,e.detail===0)
+   }
   }
   for(const [name,action] of Object.entries(actions))on(buttons[name],'click',action)
   on(next,'click',nextEpisode)
+  on(skipIntro,'click',()=>seek(options.introEnd))
+  on(cancelNext,'click',()=>{stopNext(true);next.focus()})
+  on(runNext,'click',nextEpisode)
+  on(receiver,'click',sendToTv)
+  on(sendForm,'submit',sendVideo)
+  on(done,'click',()=>setPanel('',true))
+  on(ui,'click',e=>{
+   const b=e.target.closest('[data-choice]')
+   if(!b||b.disabled)return
+   setPanel('',e.detail===0)
+   if(b.getAttribute('aria-pressed')!=='true')onSelect?.(b.dataset.choice,b.dataset.value)
+  })
   on(back,'click',close)
   on(errorBack,'click',close)
   on(compat,'click',()=>onCompat?.())
@@ -293,10 +579,10 @@ window.SxPlayer=(()=>{
    if(!b)return
    rate=+b.dataset.rate
    video.defaultPlaybackRate=video.playbackRate=rate
-   syncRate();setRates(false,e.detail===0)
+   syncRate();setPanel('',e.detail===0)
   })
   on(screen,'pointerdown',e=>{
-   if(!rates.hidden&&!rates.contains(e.target)&&!buttons.speed.contains(e.target))setRates(false)
+   if(panel&&!panels[panel].contains(e.target)&&!buttons[panel].contains(e.target))setPanel()
    if(!gesture.contains(e.target)||e.pointerType==='mouse')show()
   })
   on(screen,'pointermove',e=>{if(e.pointerType==='mouse')show()})
@@ -332,14 +618,16 @@ window.SxPlayer=(()=>{
    clearTimeout(mouseTimer);toggleFull()
   })
   on(player,'cancel',e=>{
-   if(!rates.hidden){e.preventDefault();setRates(false,true)}
+   if(panel){e.preventDefault();setPanel('',true)}
+   else if(!countdown.hidden){e.preventDefault();stopNext(true)}
    else if(fullscreen()===screen){e.preventDefault();toggleFull()}
   })
   on(root,'keydown',e=>{
    if(!player.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return
    const key=e.key.toLowerCase()
-   if(key==='escape'&&!rates.hidden){e.preventDefault();setRates(false,true);return}
-   if(!error.hidden||!rates.hidden)return
+   if(key==='escape'&&panel){e.preventDefault();setPanel('',true);return}
+   if(key==='escape'&&!countdown.hidden){e.preventDefault();stopNext(true);return}
+   if(!error.hidden||panel)return
    if(e.target===volume&&['arrowup','arrowdown','arrowleft','arrowright','home','end'].includes(key))return
    if(key===' '&&e.target.closest?.('button:focus-visible'))return
    const shortcuts={
@@ -358,6 +646,9 @@ window.SxPlayer=(()=>{
   for(const event of ['enterpictureinpicture','leavepictureinpicture','webkitbeginfullscreen','webkitendfullscreen'])on(video,event,syncScreen)
   for(const event of ['durationchange','timeupdate','progress'])on(video,event,renderTime)
   for(const event of ['play','pause','ended'])on(video,event,()=>{syncPlay();show()})
+  on(video,'ended',beginNext)
+  for(const event of ['play','seeking','loadstart','error','emptied'])on(video,event,()=>stopNext())
+  on(root,'visibilitychange',()=>{if(document.hidden&&!countdown.hidden)stopNext(true)})
   for(const event of ['waiting','seeking','loadstart'])on(video,event,()=>busy(true))
   for(const event of ['playing','canplay','ended','error','emptied'])on(video,event,()=>{
    busy(false)
@@ -367,28 +658,27 @@ window.SxPlayer=(()=>{
   on(video,'volumechange',syncAudio)
   function sync(changes={}){
    Object.assign(options,changes)
+   if('media' in changes||'compatible' in changes)syncMedia()
    syncPlay();syncAudio();syncRate();renderTime()
   }
   function clear(){
    for(const timer of [idleTimer,busyTimer,feedbackTimer,tapTimer,mouseTimer])clearTimeout(timer)
+   stopNext();closeTip();frames.clear();failures=0;resetSend()
+   if(inFlight){inFlight.onload=inFlight.onerror=null;inFlight.removeAttribute('src');inFlight=null}
    dragging=false;preview=null;previousTap=null
-   rates.hidden=tip.hidden=loading.hidden=true
-   buttons.speed.setAttribute('aria-expanded','false')
+   panel='';previousSubtitle='off'
+   for(const [id,box] of Object.entries(panels)){box.hidden=true;buttons[id].setAttribute('aria-expanded','false')}
+   loading.hidden=skipIntro.hidden=true
    feedback.textContent=''
   }
   function reset(config){
    clear()
    options={...config}
    title.textContent=options.title||''
-   compat.hidden=!options.canCompat
-   compat.setAttribute('aria-pressed',String(!!options.compatible))
-   compat.title=options.compatible?'Volver al original':'Modo compatible'
-   compat.setAttribute('aria-label',compat.title)
-   compat.innerHTML=svg('compat')+'<span>'+compat.title+'</span>'
    buttons.next.hidden=!options.hasNext
    buttons.pip.hidden=!pipSupported
    buttons.full.hidden=!enter&&!video.webkitEnterFullscreen
-   setSubtitles();sync();syncScreen();show()
+   syncMedia();sync();syncScreen();show()
   }
   function closed(){
    if(fullscreen()===screen&&leave)Promise.resolve(leave.call(root)).catch(()=>{})
@@ -399,11 +689,12 @@ window.SxPlayer=(()=>{
   function destroy(){
    stop.abort();closed()
    video.controls=true
+   buttons.cast.remove()
    ui.remove()
    screen.replaceWith(...screen.childNodes)
    player.classList.remove('sx-player')
   }
-  buttons.speed.setAttribute('aria-controls',rates.id)
+  title.after(buttons.cast)
   decorate(back,'back','Volver al catálogo')
   player.setAttribute('aria-labelledby','now')
   screen.append(...player.childNodes,ui)

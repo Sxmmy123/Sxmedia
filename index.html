@@ -12,19 +12,22 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="./visor.css?v=4">
+<link rel="stylesheet" href="./visor.css?v=12">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.ts.net https://raw.githubusercontent.com/Sxmmy123/Sxmedia/main/servidor.json; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
 <script defer src="./conexion.js?v=5"></script>
-<link rel="stylesheet" href="./catalogo.css?v=10">
-<link rel="stylesheet" href="./reproductor.css?v=7">
-<script defer src="./reproductor.js?v=7"></script>
-<script defer src="./ver.js?v=7"></script>
-<script defer src="./catalogo.js?v=10"></script>
-<script defer src="./sesion.js?v=9"></script>
-<script defer src="./visor.js?v=9"></script>
+<link rel="stylesheet" href="./catalogo.css?v=12">
+<link rel="stylesheet" href="./reproductor.css?v=12">
+<link rel="stylesheet" href="./perfiles.css?v=12">
+<script defer src="./perfiles.js?v=12"></script>
+<script defer src="./reproductor.js?v=12"></script>
+<script defer src="./ver.js?v=12"></script>
+<script defer src="./catalogo.js?v=12"></script>
+<script defer src="./sesion.js?v=12"></script>
+<script defer src="./visor.js?v=12"></script>
 </head>
 <body>
+<div id="sx-opening" aria-hidden="true"><img src="./sxmedia.png" alt=""></div>
 <header>
 <button id="brand" aria-label="SxMedia, inicio"><img src="./sxmedia.png" width="150" height="50" alt="SXMEDIA"></button>
 <nav hidden aria-label="Catálogo">
@@ -58,13 +61,14 @@
   <button type="button" id="changeUser" class="secondary">Cambiar de cuenta</button>
  </div>
  <div class="accessLinks"><a href="./muestras.html">Ver cortos de muestra</a><button class="install" data-install hidden>Instalar Sxmedia</button></div>
+ <a class="sx-pc" href="http://127.0.0.1:8096/admin" target="_blank" rel="noopener noreferrer" title="Solo funciona en la PC que guarda los videos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>Administrar en la PC del servidor ↗</a>
  </div>
 </section>
 <main hidden>
  <div id="searchbar" hidden><input id="query" type="search" placeholder="Busca una película o una serie" aria-label="Buscar en mi catálogo" maxlength="100"><button class="icon" aria-label="Cerrar búsqueda" id="closeQuery"></button></div>
  <section id="hero" aria-label="Destacados"></section>
  <div id="rows"></div>
- <footer><span class="status"><i></i><span></span></span><button class="install" data-install hidden>Instalar SxMedia</button><button id="update">Actualizar catálogo</button></footer>
+ <footer><a class="sx-pc" href="http://127.0.0.1:8096/admin" target="_blank" rel="noopener noreferrer" title="Solo funciona en la PC que guarda los videos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>Administrar en la PC del servidor ↗</a><span class="status"><i></i><span></span></span><button class="install" data-install hidden>Instalar SxMedia</button><button id="update">Actualizar catálogo</button></footer>
 </main>
 <dialog id="modal"><div id="contents"></div><button class="icon dismiss" aria-label="Cerrar ventana"></button></dialog>
 <dialog id="player" aria-labelledby="now">

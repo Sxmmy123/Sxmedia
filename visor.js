@@ -188,7 +188,8 @@ async function renew(active){
   renewing=(async()=>{
    try{
     const {current,user}=await openDevice()
-    if(leaving||active!==channel||session?.profile!==user.profile)throw invalidSession()
+    if(leaving||active!==channel)throw invalidSession()
+    if(session?.profile!==user.profile||session.kids!==user.kids){resetView();throw Error('Cambió el perfil.')}
     previousChannels.add(active.id)
     if(previousChannels.size>8)previousChannels.delete(previousChannels.values().next().value)
     channel=current
@@ -218,6 +219,7 @@ async function restoreSession(){
   channel=current
   attachPlayer(channel)
   await showAccount(user)
+  await familyControls.first()
  }catch(e){
   channel=attachedWorker=null
   if(e.revoked){
@@ -288,6 +290,7 @@ async function request(path,body){
  if(!active||leaving)throw Error('Inicia sesión para continuar.')
  try{return await send(active,path,body)}
  catch(e){
+  if(e.status===409&&e.message.includes('perfil')&&path!=='family')resetView()
   if(e.status!==401||path==='login'||restoring||leaving)throw e
   return send(await renew(active),path,body)
  }
@@ -343,6 +346,7 @@ async function enter(e){
   el('serviceInfo').hidden=false
   remembered=await window.SxDevice?.save(channel,serverKey,send)
   await showAccount(user)
+  await familyControls.open()
   if(!remembered)notice('No se pudo guardar la sesión. Permite los datos del sitio para conservarla.')
  }catch(err){
   forgetSession()
@@ -381,15 +385,31 @@ $('#reveal').onclick=()=>{
  $('#reveal').textContent=visible?'Ocultar':'Mostrar'
  $('#reveal').setAttribute('aria-label',visible?'Ocultar contraseña':'Mostrar contraseña')
 }
-function avatar(p){return '<span class="avatar c'+(Math.abs(p.id)%4)+'">'+esc(p.name[0].toUpperCase())+'</span>'}
-function profiles(){
- showModal('<div class="label">Mi cuenta</div><h2>'+esc(session.profiles[0].name)+'</h2><p>Tu lista y tu progreso se guardan en tu cuenta.</p><p>'+(remembered?'La sesión se mantendrá abierta en este navegador hasta que la cierres.':'La sesión solo está disponible en esta página.')+'</p><div class="accountActions"><button data-install class="install" hidden>Instalar Sxmedia</button><button id="logout">'+icon('leave')+'Cerrar sesión</button></div>')
- installButtons()
- $('#logout').onclick=async()=>{
-  $('#logout').disabled=true
-  await signOut()
- }
-}
+let startOnScreen
+const familyControls=window.SxFamily.init({request,user:()=>session,icon,esc,install:installButtons,
+ receive:async({id,at})=>{
+  let title=items.find(x=>x.id===id)
+  if(!title){await load(true);title=items.find(x=>x.id===id)}
+  if(!title||!startOnScreen)throw Error('El título no está disponible en este perfil.')
+  return ()=>{title.at=at;title.watched=false;startOnScreen(title)}
+ },
+ remote:true,exit:signOut,
+ replace:async (s,reload=true)=>{
+  session=s
+  $('#account').innerHTML=avatar(s.profiles[0])+icon('down')
+  $('#account').title=s.profiles[0].name+' · Mi cuenta'
+  if(reload){
+   $('#rows').replaceChildren()
+   $('#hero').replaceChildren()
+   $('#searchbar').hidden=true
+   $('#query').value=''
+   items=[]
+   try{await load()}catch{location.reload()}
+   window.scrollTo(0,0)
+  }
+ }})
+function avatar(p){return window.SxFamily.avatar(p)}
+function profiles(){familyControls.open()}
 window.addEventListener('pageshow',e=>{if(e.persisted&&channel)location.reload()})
 
 async function load(force=false){
@@ -422,8 +442,13 @@ function setupCatalog(){
   }
   watch.play(x,catalog.next(x),reset)
  }
- const watch=window.SxWatch.create({address,request,notice,viewer:()=>session.profile,
-  onReturn:next=>next?play(next):catalog.refresh()})
+ startOnScreen=play
+ const watch=window.SxWatch.create({address,request,notice,viewer:()=>session.profile,canSend:()=>!!session?.member,
+  onReturn:next=>{
+   if(next)return play(next)
+   request('family',{action:'idle'}).catch(()=>{})
+   catalog.refresh()
+  }})
  catalog=window.SxCatalog.create({address,canPlay:available,play,request,session:()=>session,notice,showModal,icon,esc})
 }
 $('#account').onclick=profiles

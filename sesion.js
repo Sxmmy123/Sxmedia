@@ -69,7 +69,10 @@ window.SxDevice=(()=>{
    const publicKey=encode(await crypto.subtle.exportKey('raw',pair.publicKey))
    const device={pin,publicKey,key:pair.privateKey}
    await database(store=>store.put(device,ref))
-   const saved=await send(channel,'remember',await proof(device,'remember',channel))
+   const ua=navigator.userAgent||''
+   const browser=/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Navegador'
+   const os=['Windows','Android','iPhone','iPad','Mac','Linux'].find(s=>ua.includes(s))||''
+   const saved=await send(channel,'remember',{...await proof(device,'remember',channel),label:{browser,os}})
    if(!saved.ok)throw Error()
    localStorage.setItem(slot,ref)
    return ref
