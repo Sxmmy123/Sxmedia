@@ -21,6 +21,12 @@ window.SxWatch={
   const positive=v=>Number.isFinite(v)&&v>0
   const length=()=>!converted&&positive(video.duration)?video.duration:item?.sourceDuration||item?.duration||0
   const position=()=>desired??(ready?offset+video.currentTime:startedAt)
+  function screenTitle(x){
+   if(!x?.series)return x?.title
+   const season=x.section||(x.season?'T'+x.season:'')
+   const number=x.episode&&!/^Episodio \d+$/i.test(x.title)?'E'+x.episode:''
+   return [x.showTitle||x.series,[season,number].filter(Boolean).join(' '),x.title].filter(Boolean).join(' · ')
+  }
   // Evita que una actualización anterior pise la posición de un salto posterior.
   async function flush(){
    if(saving)return
@@ -200,8 +206,8 @@ window.SxWatch={
    captions()
    video.playbackRate=rate
    if(reset){
-    controls.reset({videoId:x.id,title:x.series?x.series+' · '+x.title:x.title,hasNext:!!following,autoNext:!!following,
-      nextTitle:following?.title,introEnd:x.introEnd,privateMedia:true,canSend:!!canSend?.(),media:media(),
+    controls.reset({videoId:x.id,title:screenTitle(x),hasNext:!!following,autoNext:!!following,
+      nextTitle:screenTitle(following),introEnd:x.introEnd,privateMedia:true,canSend:!!canSend?.(),media:media(),
       thumbnail:x.compat?second=>address('thumb/'+x.id+'/'+second):null,
       canCompat:!!x.compat,compatible:converted,duration:x.sourceDuration||x.duration||0,offset,pending:startedAt})
    }else controls.sync({offset,pending:startedAt,compatible:converted,duration:length(),media:media()})
