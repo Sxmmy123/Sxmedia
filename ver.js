@@ -11,6 +11,7 @@ window.SxWatch={
   let tracks,probing=false,session=0,forceCompatible=false
   let audio='auto',subtitle='off',quality='auto',resolution='auto'
   let slowTimer,networkTimer,lastAdapt=0
+  let stream=null,nativeOnly=false
   const connection=window.navigator?.connection
   const heights=[480,720,1080]
   // El receptor de TV no tiene la sesión del navegador ni el canal cifrado.
@@ -103,12 +104,19 @@ window.SxWatch={
    if(!item.compat)return
    if(type==='audio'){
     if(id!=='auto'&&!tracks?.audio.some(t=>String(t.index)===id))return
+    if(audio===id)return
     audio=id
     if(quality==='original')quality='auto'
    }else if(type==='quality'){
     if(!['auto','original',...available().map(String)].includes(id))return
+    if(quality===id)return
     quality=id
     if(id==='original'){audio='auto';forceCompatible=false}
+    const target=format()
+    if(target.convert===converted&&target.height===resolution){
+     controls.sync({media:media()})
+     return
+    }
    }else return
    updateSource()
   }
@@ -116,6 +124,8 @@ window.SxWatch={
   // publique métricas de red. Nunca se cambia la calidad elegida manualmente.
   function adapt(stalled){
    if(!item?.compat||quality!=='auto'||!ready||desired!==null||video.ended||video.seeking)return
+   // Una estimación de red fluctuante no debe vaciar una reserva útil.
+   if(!stalled&&!connection?.saveData&&loaded(video.currentTime,10))return
    const active=+resolution||tracks?.height||video.videoHeight||Infinity
    let limit=networkLimit()
    if(stalled){
@@ -167,6 +177,9 @@ window.SxWatch={
   }
   function source(at,resume,reset){
    const x=item,token=++revision
+   stream?.stop()
+   stream=null
+   clearTimeout(seekTimer)
    clearTimeout(slowTimer)
    ready=false
    desired=null
@@ -177,57 +190,78 @@ window.SxWatch={
    const rate=video.playbackRate
    error.hidden=next.hidden=true
    const suffix=resolution==='auto'&&audio==='auto'?(offset?'/'+offset:''):'/'+offset+'/'+resolution+'/'+audio
-   video.src=address(converted?'compatible/'+x.id+suffix:'video/'+x.id)
+   const url=address(converted?'compatible/'+x.id+suffix:'video/'+x.id)
+   video.preload=connection?.saveData?'metadata':'auto'
+   if(converted&&!nativeOnly){
+    try{stream=window.SxCarga?.conectar(video,url,()=>{if(token===revision)retryNative()})}
+    catch{nativeOnly=true}
+   }
+   if(!stream)video.src=url
    captions()
    video.playbackRate=rate
    if(reset){
     controls.reset({videoId:x.id,title:x.series?x.series+' · '+x.title:x.title,hasNext:!!following,autoNext:!!following,
       nextTitle:following?.title,introEnd:x.introEnd,privateMedia:true,canSend:!!canSend?.(),media:media(),
       thumbnail:x.compat?second=>address('thumb/'+x.id+'/'+second):null,
-      canCompat:!!x.compat,compatible:converted,duration:x.sourceDuration||x.duration||0,offset})
-   }else controls.sync({offset,compatible:converted,duration:length(),media:media()})
+      canCompat:!!x.compat,compatible:converted,duration:x.sourceDuration||x.duration||0,offset,pending:startedAt})
+   }else controls.sync({offset,pending:startedAt,compatible:converted,duration:length(),media:media()})
    if(!player.open)player.showModal()
    controls.show()
    if(resume)video.play().catch(e=>{
     if(token===revision&&e.name==='NotAllowedError')controls.show()
    })
-   else video.load()
+   else if(!stream)video.load()
    if(reset)probe(x,session)
+  }
+  function retryNative(){
+   if(!item||!stream)return
+   nativeOnly=true
+   const at=position(),resume=desired!==null?!pausedSeek:!video.paused
+   source(at,resume,false)
+  }
+  function loaded(local,margin=0){
+   const ranges=video.buffered
+   for(let i=0;i<ranges.length;i++){
+    if(local>=ranges.start(i)&&local+margin<ranges.end(i))return true
+   }
+   return false
   }
   function seek(seconds){
    if(!item||!Number.isFinite(seconds))return
    const total=length()
    const target=Math.max(0,Math.min(seconds,total?Math.max(0,total-.15):604799))
-   if(!converted){
-    if(ready&&positive(video.duration))video.currentTime=target
-    else startedAt=target
+   if(!converted&&(!ready||!positive(video.duration))){
+    startedAt=target
+    controls.sync({pending:target})
     return
    }
-   // Dentro del rango ya descargado el salto es inmediato. En otros casos
-   // agrupamos las pulsaciones rápidas en una sola solicitud de conversión.
-   const local=target-offset
+   // Nunca se adelanta el origen del fragmento para simular un cambio del
+   // reloj. Mientras se agrupan pulsaciones, los rangos siguen siendo reales.
    clearTimeout(seekTimer)
-   for(let i=0;i<video.buffered.length;i++){
-    if(ready&&local>=video.buffered.start(i)&&local<video.buffered.end(i)){
-     const replay=video.ended
-     desired=null
-     video.currentTime=local
-     controls.sync({offset,duration:total})
-     if(replay)video.play().catch(()=>{})
-     return
-    }
+   const jump=()=>{
+    const replay=video.ended||desired!==null&&!pausedSeek&&video.paused
+    desired=null
+    video.currentTime=target-offset
+    controls.sync({offset,pending:null,duration:total})
+    if(replay)video.play().catch(()=>{})
    }
+   if(ready&&(loaded(target-offset)||!converted&&!video.buffered.length&&!video.seeking))return jump()
    if(desired===null)pausedSeek=video.paused&&!video.ended
-   desired=Math.floor(target)
-   controls.sync({offset:desired-video.currentTime,duration:total})
-   seekTimer=setTimeout(()=>{if(item&&desired!==null)source(desired,!pausedSeek,false)},220)
+   desired=target
+   controls.sync({offset,pending:desired,duration:total})
+   seekTimer=setTimeout(()=>{
+    if(!item||desired===null)return
+    // Puede haber llegado otro fragmento mientras se pulsaba +10.
+    if(!converted||ready&&loaded(target-offset))jump()
+    else source(desired,!pausedSeek,false)
+   },converted?220:145)
   }
   function play(x,nextItem=null,fromStart=false,initialAt=x?.at){
    if(!x)return
    if(item)persist()
    clearTimeout(seekTimer)
    clearTimeout(networkTimer)
-   item=x;following=nextItem;session++;sent=false
+   item=x;following=nextItem;session++;sent=false;nativeOnly=false
    tracks=null;probing=!!x.compat;forceCompatible=false;lastAdapt=0
    audio='auto';subtitle=x.sub?'external':'off';quality='auto'
    const initial=format()
@@ -327,15 +361,19 @@ window.SxWatch={
     if(startedAt>0&&startedAt<video.duration)video.currentTime=startedAt
    }
    ready=true
-   controls.sync({duration:length(),offset})
+   controls.sync({duration:length(),offset,pending:desired})
   })
   video.addEventListener('timeupdate',()=>{if(!video.paused&&Date.now()-lastSave>5000)persist()})
   video.addEventListener('seeked',()=>{if(video.paused&&ready)persist()})
-  video.addEventListener('pause',()=>{if(!video.ended&&video.readyState>0)persist()})
+  video.addEventListener('pause',()=>{
+   if(desired!==null&&!video.ended)pausedSeek=true
+   if(!video.ended&&video.readyState>0)persist()
+  })
   video.addEventListener('ended',()=>{persist(true);controls.show()})
-  video.addEventListener('play',()=>{sent=false;next.hidden=true})
+  video.addEventListener('play',()=>{if(desired!==null)pausedSeek=false;sent=false;next.hidden=true})
   video.addEventListener('error',()=>{
    if(!item||!video.error)return
+   if(stream){retryNative();return}
    if(item.compat&&!converted){changeMode(true);return}
    error.hidden=false
    controls.show()
@@ -344,6 +382,8 @@ window.SxWatch={
    clearTimeout(seekTimer);clearTimeout(slowTimer);clearTimeout(networkTimer)
    persist()
    session++;revision++
+   stream?.stop()
+   stream=null
    item=following=desired=null
    ready=false
    video.pause()

@@ -233,11 +233,21 @@
   height: 5px;
   width: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--sx-red) 0 var(--sx-played, 0%),
-    #ffffffa6 0 var(--sx-buffered, 0%), #ffffff4a 0);
+  background: linear-gradient(90deg, #c62839cc 0 var(--sx-played, 0%), #ffffff40 0);
   transition: height .12s;
   position: relative;
   pointer-events: none;
+}
+.sx-buffered {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.sx-buffer-range {
+  position: absolute;
+  inset-block: 0;
+  background: linear-gradient(90deg, var(--sx-red) 0 var(--sx-range-played, 0%), #ffffff8c 0);
 }
 .sx-track i {
   position: absolute;
@@ -298,15 +308,40 @@
   text-align: center;
   overflow: hidden;
 }
-.sx-tip-time { display: block; padding: 6px 10px; }
+.sx-tip-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sx-tip-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #c2dfd1;
+  font-size: .75em;
+  font-weight: 500;
+}
+.sx-tip-ready::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #80deae;
+}
+.sx-time-tip:has(.sx-tip-ready:not([hidden])) { --sx-edge: 74px; }
 .sx-time-tip:has(img) {
-  --sx-edge: calc(var(--sx-preview) / 2 + 1px);
+  --sx-edge: max(74px, var(--sx-preview) / 2 + 1px);
   background: #111115;
   border-color: #ffffffa6;
 }
 .sx-time-tip .sx-seek-image { display: block; }
 .sx-time-tip .sx-seek-image img {
   display: block;
+  margin-inline: auto;
   width: var(--sx-preview);
   aspect-ratio: 16/9;
   object-fit: contain;

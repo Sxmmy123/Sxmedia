@@ -31,6 +31,19 @@ async function credentials(event,id,expired){
   source.postMessage({type:'sx-keys',id,expired},[ports.port2])
  })
 }
+// Para un original, el navegador sigue decidiendo el Range exacto. Adelanta
+// el descifrado solo en la misma respuesta. La cola se cancela con el lector
+// al cambiar de posición, sin guardar datos en disco ni entre peticiones.
+function ahead(response,file,req){
+ const net=self.navigator?.connection
+ if(req.method!=='GET'||!file.startsWith('video/')||!response.ok||!response.body||
+    typeof TransformStream==='undefined'||net?.saveData||['slow-2g','2g'].includes(net?.effectiveType))return response
+ const highWaterMark=(net?.effectiveType==='3g'?512:2048)*1024
+ const queue=new TransformStream({},undefined,{highWaterMark,size:bytes=>bytes.byteLength})
+ return new Response(response.body.pipeThrough(queue,{signal:req.signal}),{
+  status:response.status,statusText:response.statusText,headers:response.headers
+ })
+}
 async function movie(e,id,file){
  try{
   const s=await credentials(e,id)
@@ -38,11 +51,11 @@ async function movie(e,id,file){
   const load=channel=>SxCanal.request(channel,file,null,req.headers.get('range'),req.method==='HEAD',req.signal)
   try{
    const response=await load(s)
-   if(response.status!==401)return response
+   if(response.status!==401)return ahead(response,file,req)
    await response.body?.cancel()
   }catch(error){if(error.status!==401)throw error}
   if(req.signal?.aborted)throw Error()
-  return await load(await credentials(e,id,s.id))
+  return ahead(await load(await credentials(e,id,s.id)),file,req)
  }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}})}
 }
 self.addEventListener('fetch',event=>{

@@ -13,8 +13,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preload" as="image" href="./cortos/Orbita.jpg">
   <link rel="stylesheet" href="./estilo.css?v=10">
-  <link rel="stylesheet" href="./reproductor.css?v=15">
-  <script src="./reproductor.js?v=15" defer></script>
+  <link rel="stylesheet" href="./reproductor.css?v=18">
+  <script src="./reproductor.js?v=18" defer></script>
   <script src="./sala.js?v=7" defer></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
     <symbol id="share" viewBox="0 0 24 24"><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8m-7 4V3m-4 4 4-4 4 4"/></symbol>
   </svg>
   <header>
-    <a class="logo" href="./" aria-label="Sxmedia, inicio"><img src="sxmedia.png?v=17" width="150" height="50" alt="SXMEDIA"></a>
+    <a class="logo" href="./" aria-label="Sxmedia, inicio"><img src="sxmedia.png?v=18" width="150" height="50" alt="SXMEDIA"></a>
     <nav aria-label="Catálogo">
       <button id="home" aria-pressed="true">Inicio</button>
       <button id="saved" aria-pressed="false">Mi lista</button>
@@ -69,7 +69,7 @@
   </main>
   <footer><span>Sxmedia</span><button id="copy"><svg><use href="#share"/></svg>Compartir página</button></footer>
   <dialog id="player" aria-labelledby="now">
-    <video id="screen" controls playsinline preload="metadata"></video>
+    <video id="screen" controls playsinline preload="auto"></video>
     <div class="top">
       <button class="back round" aria-label="Volver al catálogo"><svg><use href="#left"/></svg></button>
       <span id="now"></span>

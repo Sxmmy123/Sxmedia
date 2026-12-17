@@ -14,25 +14,26 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
 <link rel="stylesheet" href="./visor.css?v=15">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.ts.net https://raw.githubusercontent.com/Sxmmy123/Sxmedia/main/servidor.json; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.ts.net https://raw.githubusercontent.com/Sxmmy123/Sxmedia/main/servidor.json; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; object-src 'none'; base-uri 'none'">
 <script defer src="./conexion.js?v=5"></script>
 <link rel="stylesheet" href="./catalogo.css?v=14">
-<link rel="stylesheet" href="./reproductor.css?v=15">
+<link rel="stylesheet" href="./reproductor.css?v=18">
 <link rel="stylesheet" href="./perfiles.css?v=15">
 <link rel="stylesheet" href="./tv.css?v=15">
 <script defer src="./qr.js?v=15"></script>
 <script defer src="./tv.js?v=15"></script>
-<script defer src="./perfiles.js?v=17"></script>
-<script defer src="./reproductor.js?v=15"></script>
-<script defer src="./ver.js?v=15"></script>
+<script defer src="./perfiles.js?v=18"></script>
+<script defer src="./reproductor.js?v=18"></script>
+<script defer src="./carga.js?v=18"></script>
+<script defer src="./ver.js?v=18"></script>
 <script defer src="./catalogo.js?v=14"></script>
 <script defer src="./sesion.js?v=12"></script>
 <script defer src="./visor.js?v=15"></script>
 </head>
 <body>
-<div id="sx-opening" aria-hidden="true"><img src="./sxmedia.png?v=17" alt=""></div>
+<div id="sx-opening" aria-hidden="true"><img src="./sxmedia.png?v=18" alt=""></div>
 <header>
-<button id="brand" aria-label="SxMedia, inicio"><img src="./sxmedia.png?v=17" width="150" height="50" alt="SXMEDIA"></button>
+<button id="brand" aria-label="SxMedia, inicio"><img src="./sxmedia.png?v=18" width="150" height="50" alt="SXMEDIA"></button>
 <nav hidden aria-label="Catálogo">
 <button data-page="inicio" aria-current="page">Inicio</button>
 <button data-page="pelicula">Películas</button>
@@ -75,7 +76,7 @@
 </main>
 <dialog id="modal"><div id="contents"></div><button class="icon dismiss" aria-label="Cerrar ventana"></button></dialog>
 <dialog id="player" aria-labelledby="now">
- <video playsinline controls preload="metadata" controlslist="nodownload"></video>
+ <video playsinline controls preload="auto" controlslist="nodownload"></video>
  <div class="top"><button class="icon back" aria-label="Volver al catálogo"></button><span id="now"></span><button id="compat" class="secondary" hidden>Modo compatible</button></div>
  <div id="playerror" hidden><h2>Este video no se puede reproducir</h2><p>Revisa que el archivo siga en la carpeta y que tu navegador admita su formato. Prueba con MP4 de video H.264 y audio AAC.</p><button class="secondary back">Volver al catálogo</button></div>
  <button id="next" class="primary" hidden>Siguiente episodio</button>

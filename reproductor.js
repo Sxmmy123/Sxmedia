@@ -62,8 +62,11 @@ window.SxPlayer=(()=>{
    <div class="sx-level-notice" role="status" aria-live="polite"></div>
    <div class="sx-controls">
     <div class="sx-timeline">
-     <div class="sx-track"><i></i></div>
-     <span class="sx-time-tip" aria-hidden="true" hidden><span class="sx-seek-image"></span><span class="sx-tip-time"></span></span>
+     <div class="sx-track" aria-hidden="true"><span class="sx-buffered"></span><i></i></div>
+     <span class="sx-time-tip" aria-hidden="true" hidden>
+      <span class="sx-seek-image"></span>
+      <span class="sx-tip-label"><span class="sx-tip-time"></span><span class="sx-tip-ready" hidden>Listo</span></span>
+     </span>
      <input class="sx-position" type="range" aria-label="Posición de reproducción" min="0" max="1" step="0.1" value="0" disabled>
     </div>
     <div class="sx-player-row">
@@ -156,6 +159,7 @@ window.SxPlayer=(()=>{
   const time=find('.sx-time'),elapsed=find('.sx-elapsed'),total=find('.sx-duration')
   const volume=find('.sx-volume'),tip=find('.sx-time-tip'),rates=find('.sx-rates')
   const thumb=find('.sx-seek-image'),tipTime=find('.sx-tip-time'),skipIntro=find('.sx-skip')
+  const loaded=find('.sx-buffered'),tipReady=find('.sx-tip-ready')
   const countdown=find('.sx-countdown'),cancelNext=find('.sx-cancel'),runNext=find('.sx-continue')
   const panels={speed:rates,subtitles:find('#sx-tracks'),quality:find('#sx-quality'),cast:find('#sx-cast')}
   const receiver=find('.sx-receiver'),done=find('.sx-done')
@@ -184,11 +188,13 @@ window.SxPlayer=(()=>{
   let panel='',nextTimer,remaining=0,previousSubtitle='off'
   let thumbTimer,inFlight,wanted=null,failures=0
   const frames=new Map()
-  // Durante un salto hacia atrás el anfitrión puede anticipar la nueva
-  // posición mediante un desfase negativo antes de cambiar la fuente.
-  const offset=()=>options.compatible&&Number.isFinite(options.offset)?options.offset:0
+  let tipAt=null,dragPointer=null,lastSeek=null
+  const ranges=[]
+  // El desfase pertenece a la fuente cargada. Una posición pendiente mueve
+  // el reloj y el cursor, pero nunca desplaza los tramos ya disponibles.
+  const offset=()=>Number.isFinite(options.offset)?options.offset:0
   const duration=()=>options.compatible?positive(options.duration):positive(video.duration)||positive(options.duration)
-  const now=()=>Math.max(0,offset()+positive(video.currentTime))
+  const now=()=>Number.isFinite(options.pending)?Math.max(0,options.pending):Math.max(0,offset()+positive(video.currentTime))
   const canSeek=()=>!!duration()||!!(options.compatible&&onSeek)
   function decorate(b,icon,label){
    if(b.dataset.sxIcon!==icon){b.innerHTML=svg(icon);b.dataset.sxIcon=icon}
@@ -737,6 +743,50 @@ window.SxPlayer=(()=>{
    if(video.paused)video.play().catch(e=>{if(e.name!=='AbortError')show()})
    else video.pause()
   }
+  const loadedAt=t=>ranges.find(r=>t>=r.start&&t<r.end)
+  function resetBuffer(){
+   if(ranges.length){ranges.length=0;loaded.replaceChildren()}
+   tipReady.hidden=true
+  }
+  function renderBuffer(length,at){
+   if(!length||video.readyState===0||video.error){resetBuffer();return}
+   const origin=offset(),previous=ranges.length
+   let count=0
+   try{
+    // TimeRanges es una instantánea. La posición de búsqueda puede estar
+    // dentro de un hueco, y el navegador puede descartar tramos anteriores.
+    const buffer=video.buffered
+    for(let i=0;i<buffer.length;i++){
+     const start=clamp(buffer.start(i)+origin,0,length)
+     const end=clamp(buffer.end(i)+origin,0,length)
+     if(!(end>start))continue
+     const r=ranges[count]??={el:document.createElement('span')}
+     if(r.start!==start||r.end!==end||r.length!==length){
+      r.start=start;r.end=end;r.length=length
+      r.el.className='sx-buffer-range'
+      r.el.dataset.start=String(start)
+      r.el.dataset.end=String(end)
+      r.el.style.left=start/length*100+'%'
+      r.el.style.width=(end-start)/length*100+'%'
+     }
+     const played=clamp((at-start)/(end-start),0,1)
+     if(r.played!==played){
+      r.played=played
+      r.el.style.setProperty('--sx-range-played',played*100+'%')
+     }
+     count++
+    }
+   }catch{
+    // Una fuente MediaSource puede desconectarse en mitad de un cambio.
+    resetBuffer()
+    return
+   }
+   if(previous!==count){
+    ranges.length=count
+    loaded.replaceChildren(...ranges.map(r=>r.el))
+   }
+   if(tipAt!==null)tipReady.hidden=!loadedAt(tipAt)
+  }
   function renderTime(){
    const length=duration(),at=clamp(preview??now(),0,length||Infinity)
    const ready=canSeek()
@@ -745,37 +795,40 @@ window.SxPlayer=(()=>{
    position.disabled=!length
    buttons.rewind.disabled=buttons.forward.disabled=!ready
    timeline.classList.toggle('sx-unknown',!length)
+   renderBuffer(length,at)
    if(length){
     if(+position.max!==length)position.max=length
     if(preview===null)position.value=at
-    position.setAttribute('aria-valuetext',clock(at)+' de '+clock(length))
+    const range=loadedAt(at)
+    position.setAttribute('aria-valuetext',clock(at)+' de '+clock(length)+(range?'. Cargado hasta '+clock(range.end):''))
+   }else{
+    position.removeAttribute('aria-valuetext')
+    if(!tip.hidden)closeTip()
    }
-   const percent=n=>length?clamp(n/length*100,0,100)+'%':'0%'
-   timeline.style.setProperty('--sx-played',percent(at))
-   let ahead=0
-   const buffer=video.buffered
-   for(let i=0;i<buffer.length;i++){
-    if(buffer.start(i)<=video.currentTime+.25&&buffer.end(i)>=video.currentTime){
-     ahead=buffer.end(i)+offset();break
-    }
-   }
-   timeline.style.setProperty('--sx-buffered',percent(ahead))
+   timeline.style.setProperty('--sx-played',length?at/length*100+'%':'0%')
    elapsed.textContent=clock(at)
    total.textContent=length?(showRemaining?'−'+clock(length-at):clock(length)):''
    time.classList.toggle('sx-remaining',showRemaining&&!!length)
    time.setAttribute('aria-label',clock(at)+(length?' de '+clock(length)+'. Quedan '+clock(length-at):''))
   }
   function seek(seconds){
-   if(!canSeek()||!Number.isFinite(seconds))return
+   if(dragging||!canSeek()||!Number.isFinite(seconds))return false
+   const target=clamp(seconds,0,duration()||Infinity),at=now()
+   // El navegador puede ajustar un destino al último fotograma disponible.
+   // Repetir la misma orden desde ese punto no debe solicitar otra descarga.
+   if(!video.ended&&(Math.abs(target-at)<.05||target===lastSeek?.target&&at===lastSeek.at)){
+    renderTime()
+    return false
+   }
    stopNext()
-   const target=clamp(seconds,0,duration()||Infinity)
    if(onSeek)onSeek(target)
    else video.currentTime=target
+   lastSeek={target,at:now()}
    renderTime();show()
+   return true
   }
   function skip(delta){
-   if(!canSeek())return
-   seek(now()+delta)
+   if(!seek(now()+delta))return
    report((delta>0?'+':'−')+Math.abs(delta)+' s',delta>0?'right':'left')
   }
   // Una sola extracción en curso. Al arrastrar se solicita únicamente el
@@ -801,12 +854,14 @@ window.SxPlayer=(()=>{
   }
   function closeTip(){
    clearTimeout(thumbTimer)
-   wanted=null
-   tip.hidden=true
+   wanted=tipAt=null
+   tip.hidden=tipReady.hidden=true
    thumb.replaceChildren()
   }
   function tooltip(t){
-   if(!duration())return
+   if(!duration()||!Number.isFinite(t))return
+   tipAt=t
+   tipReady.hidden=!loadedAt(t)
    tip.hidden=false
    tip.style.setProperty('--sx-pointer',clamp(t/duration()*100,0,100)+'%')
    tipTime.textContent=clock(t)
@@ -825,13 +880,17 @@ window.SxPlayer=(()=>{
   }
   function finishDrag(confirm){
    const target=preview
-   dragging=false;preview=null;closeTip()
+   dragging=false;dragPointer=null;preview=null;closeTip()
    if(confirm&&target!==null)seek(target)
    else renderTime()
    show()
   }
-  on(position,'pointerdown',()=>{dragging=true;show()})
+  on(position,'pointerdown',e=>{
+   if(dragging||e.isPrimary===false||e.button>0||position.disabled)return
+   dragging=true;dragPointer=e.pointerId;show()
+  })
   on(position,'pointermove',e=>{
+   if(dragging&&e.pointerId!==dragPointer)return
    const box=position.getBoundingClientRect()
    tooltip(preview??duration()*clamp((e.clientX-box.left)/box.width,0,1))
   })
@@ -839,8 +898,9 @@ window.SxPlayer=(()=>{
   on(position,'input',()=>{preview=+position.value;tooltip(preview);renderTime()})
   // El arrastre nunca inicia una conversión. Solo se confirma el destino final.
   on(position,'change',()=>{if(!dragging&&preview!==null)finishDrag(true)})
-  on(root,'pointerup',()=>{if(dragging)finishDrag(true)})
-  on(position,'pointercancel',()=>finishDrag(false))
+  on(root,'pointerup',e=>{if(dragging&&e.pointerId===dragPointer)finishDrag(true)})
+  on(root,'pointercancel',e=>{if(dragging&&e.pointerId===dragPointer)finishDrag(false)})
+  on(window,'blur',()=>{if(dragging)finishDrag(false)})
   on(position,'blur',()=>{if(dragging||preview!==null)finishDrag(false)})
   on(volume,'input',()=>setVolume(+volume.value))
   on(time,'click',()=>{showRemaining=!showRemaining;renderTime()})
@@ -1098,7 +1158,12 @@ window.SxPlayer=(()=>{
   })
   for(const event of ['fullscreenchange','webkitfullscreenchange'])on(root,event,syncScreen)
   for(const event of ['enterpictureinpicture','leavepictureinpicture','webkitbeginfullscreen','webkitendfullscreen'])on(video,event,syncScreen)
-  for(const event of ['durationchange','timeupdate','progress'])on(video,event,renderTime)
+  for(const event of ['durationchange','timeupdate','progress','seeking','seeked','loadeddata','canplay','error'])on(video,event,renderTime)
+  on(video,'emptied',()=>{
+   resetBuffer()
+   position.removeAttribute('aria-valuetext')
+   closeTip()
+  })
   for(const event of ['play','pause','ended'])on(video,event,()=>{syncPlay();show()})
   on(video,'ended',beginNext)
   for(const event of ['play','seeking','loadstart','error','emptied'])on(video,event,()=>stopNext())
@@ -1119,7 +1184,8 @@ window.SxPlayer=(()=>{
    for(const timer of [idleTimer,busyTimer,feedbackTimer,tapTimer,mouseTimer])clearTimeout(timer)
    stopNext();closeTip();frames.clear();failures=0;resetSend();resetLevel();stopRemote()
    if(inFlight){inFlight.onload=inFlight.onerror=null;inFlight.removeAttribute('src');inFlight=null}
-   dragging=false;preview=null;previousTap=null
+   resetBuffer()
+   dragging=false;dragPointer=preview=lastSeek=previousTap=null
    panel='';previousSubtitle='off'
    for(const [id,box] of Object.entries(panels)){box.hidden=true;buttons[id].setAttribute('aria-expanded','false')}
    loading.hidden=skipIntro.hidden=true

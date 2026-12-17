@@ -146,7 +146,7 @@ window.SxFamily=(()=>{
    const session=watching={},current=()=>watching===session&&panel.open
    panel.classList.remove('who-tv-qr')
    panel.classList.add('who-tv')
-   panel.innerHTML='<section><div class="who-tv-top"><img src="./sxmedia.png?v=17" alt="SXMEDIA">'+
+   panel.innerHTML='<section><div class="who-tv-top"><img src="./sxmedia.png?v=18" alt="SXMEDIA">'+
     '<div class="who-tv-profile">'+avatar(profile)+'<span>'+esc(profile.name)+(profile.kids?' · Infantil':'')+'</span></div></div>'+
     '<div class="who-tv-main"><div class="who-tv-copy">'+
     '<div id="who-status" role="status">Preparando la conexión…</div><h2 id="who-title">Recibir en TV</h2>'+
