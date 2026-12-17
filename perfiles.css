@@ -55,3 +55,66 @@ footer .sx-pc{margin:0}
 .who-list span{font-size:13px;color:#97edcc}
 @media(max-width:600px){.who-options{grid-template-columns:repeat(4,1fr);gap:15px}#account .who-face{width:29px}#house .who-controls button,#house .who-list button{padding:10px;font-size:13px}.who-controls{gap:8px}#house .who-person{width:clamp(88px,26vw,111px)}.who-grid{gap:21px}.who-list>div{flex-wrap:wrap}#house p{font-size:14px}}
 @media(prefers-reduced-motion:reduce){#sx-opening{display:none}.who-person .who-face{transition:none}}
+
+/* Código de vinculación visible desde el sofá. */
+#house .who-controls #who-receive{gap:9px;border-color:#e04555;color:#fff;background:#a80f26;font-weight:650}
+#house .who-controls #who-receive:hover{background:#d71530}
+#house .who-controls button:focus-visible,#house .who-list button:focus-visible{outline:3px solid #fff;outline-offset:5px}
+#house.who-tv{
+ --tv-pad:clamp(30px,7vw,280px);
+ width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;
+ background:radial-gradient(ellipse at 83% 54%,#51101f 0,transparent 48%),
+  radial-gradient(ellipse at 80% -10%,#241c27 0,transparent 58%),#0a0a0e
+}
+#house.who-tv>section{min-height:100%;display:flex;flex-direction:column;text-align:left;padding:clamp(25px,6vh,150px) var(--tv-pad)}
+.who-tv-top,.who-tv-profile,.who-tv-main,#who-status{display:flex;align-items:center}
+.who-tv-top{justify-content:space-between;gap:22px}
+.who-tv-top>img{width:clamp(140px,15vw,500px);height:auto}
+.who-tv-profile{gap:.7em;font-size:clamp(17px,1.6vw,52px);max-width:52%;min-width:0;font-weight:550}
+.who-tv-profile .who-face{width:2em;flex:none}
+.who-tv-profile>span:last-child{overflow-wrap:anywhere}
+.who-tv-main{flex:1;justify-content:center;gap:6vw;padding:4vh 0}
+.who-tv-copy{min-width:0;width:100%;max-width:40em;text-align:center;font-size:clamp(18px,1.8vw,60px)}
+.who-tv-qr .who-tv-copy{text-align:left;max-width:none}
+#who-status{font-size:.8em;letter-spacing:.035em;color:#ffc5cc;gap:.75em;justify-content:center}
+#who-status::before{content:"";border-radius:50%;width:.48em;height:.48em;background:#ff3951;box-shadow:0 0 0 .28em #ff39512e}
+#house.who-tv h2{font-size:clamp(48px,min(5.6vw,10vh),205px);font-weight:730;line-height:1.09;margin:.28em 0 .42em}
+#house.who-tv p{font-size:1em;line-height:1.38;max-width:29em;margin-top:0;color:#f4f2f4;text-wrap:pretty}
+#house.who-tv #who-manual{font-size:.86em;margin-top:1em;color:#c5c0c8}
+#house.who-tv .who-error{color:#ffabb6}
+#house.who-tv #who-code{font-size:clamp(54px,min(6.45vw,11.6vh),230px);margin:.12em 0 .1em;line-height:1.13;letter-spacing:.13em}
+.who-expiry{font-size:.76em;color:#bcbac4;font-variant-numeric:tabular-nums}
+#who-time{color:#fff}
+#house.who-tv .who-controls{margin-top:1.6em;gap:.85em}
+#house.who-tv .who-controls button{font-size:.83em;gap:.55em;font-weight:600;padding:.73em 1.1em;border-radius:.43em;background:#ffffff0d}
+#house.who-tv .who-controls svg{width:1.18em;height:1.18em}
+#house.who-tv .who-controls button:is(:focus,:hover){background:white;color:#111;border-color:white;transition:none}
+#house.who-tv-qr p{margin-left:0}
+.who-tv-qr .who-controls,.who-tv-qr #who-status{justify-content:flex-start}
+.who-qr-box{width:clamp(225px,min(31vw,53vh),1100px);flex:none;aspect-ratio:1;background:white;border-radius:5.5%;padding:clamp(12px,1.65vw,64px);box-shadow:0 20px 80px #0006}
+#who-qr{display:block;color:#000;background:#fff;width:100%;height:100%;shape-rendering:crispEdges}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ #house.who-tv{--tv-pad:6vw}
+ #house.who-tv>section{padding-block:4vh}
+ .who-tv-top>img{width:clamp(100px,26vw,176px)}
+ .who-tv-profile{font-size:clamp(14px,3vw,21px)}
+ .who-tv-main{flex-direction:column-reverse;gap:24px;padding:3vh 0 8px}
+ .who-tv-copy{font-size:clamp(16px,3.7vw,24px)}
+ #house.who-tv h2{font-size:clamp(32px,8vw,60px)}
+ #house.who-tv #who-code{font-size:clamp(45px,12vw,86px)}
+ .who-qr-box{width:clamp(168px,min(54vw,30vh),370px)}
+ .who-tv-qr .who-tv-copy{text-align:center}
+ #house.who-tv-qr p{margin-inline:auto}
+ .who-tv-qr .who-controls,.who-tv-qr #who-status{justify-content:center}
+}
+@media(max-height:580px) and (min-aspect-ratio:3/2){
+ #house.who-tv>section{padding-block:4vh}
+ .who-tv-top>img{width:115px}
+ .who-tv-profile{font-size:15px}
+ .who-tv-main{flex-direction:row;gap:4vw;padding:3vh 0 0}
+ .who-tv-copy{font-size:clamp(14px,2vw,18px)}
+ #house.who-tv h2{font-size:clamp(29px,7.5vh,42px);margin:.12em 0 .25em}
+ #house.who-tv #who-code{font-size:clamp(35px,10vh,52px)}
+ #house.who-tv #who-manual,#house.who-tv .who-controls{margin-top:.65em}
+ .who-qr-box{width:min(30vw,51vh)}
+}

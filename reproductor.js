@@ -34,7 +34,7 @@ window.SxPlayer=(()=>{
  const positive=n=>Number.isFinite(n)&&n>0?n:0
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  const speedLabel=rate=>String(rate).replace('.',',')+'×'
- function create({player,video,onClose,onNext,onCompat,onSeek,onSelect,onSend}){
+ function create({player,video,onClose,onNext,onCompat,onSeek,onSelect,onSend,tv}){
   const get=selector=>player.querySelector(selector)
   const back=get('.top .back'),title=get('#now'),compat=get('#compat'),next=get('#next')
   const error=get('#playerror'),errorBack=get('#playerror .back')
@@ -98,16 +98,46 @@ window.SxPlayer=(()=>{
    <div id="sx-tracks" class="sx-panel sx-tracks" role="group" aria-label="Audio y subtítulos" hidden></div>
    <div id="sx-quality" class="sx-panel" role="group" aria-label="Calidad de video" hidden></div>
    <div id="sx-cast" class="sx-panel" role="group" aria-label="Ver en TV" hidden>
-    <strong>Ver en TV</strong>
+    <strong class="sx-cast-title">Ver en TV</strong>
     <form class="sx-send" hidden novalidate>
      <p>En la TV, abre Sxmedia con el mismo perfil y elige <b>Mi cuenta → Recibir en TV</b>.</p>
      <label for="sx-tv-code">Código de la TV</label>
      <div>
       <input id="sx-tv-code" type="text" inputmode="numeric" enterkeyhint="send" autocomplete="off" placeholder="000000" pattern="[0-9]{6}" minlength="6" maxlength="6" required aria-describedby="sx-tv-hint">
-      <button type="submit" class="sx-submit">Enviar a TV</button>
+      <button type="submit" class="sx-submit">Enviar y controlar</button>
      </div>
      <small id="sx-tv-hint">Seis dígitos, un solo uso. Válido por 5 minutos.</small>
     </form>
+    <div class="sx-remote" role="group" aria-label="Control de TV" hidden>
+     <div class="sx-remote-head">${svg('cast')}<span>Control de TV</span><span class="sx-remote-state" role="status"></span></div>
+     <strong class="sx-remote-title"></strong>
+     <fieldset class="sx-remote-player" aria-label="Reproducción en la TV" hidden>
+      <input type="range" class="sx-remote-position" aria-label="Posición del video en la TV" min="0" max="1" step="1" value="0">
+      <div class="sx-remote-clock"><span class="sx-remote-time"></span><span class="sx-remote-length"></span></div>
+      <div class="sx-remote-transport">
+       <button type="button" data-tv="rewind" aria-label="Retroceder 10 segundos en TV">${svg('rewind')}</button>
+       <button type="button" data-tv="play" aria-label="Reproducir en TV">${svg('play')}</button>
+       <button type="button" data-tv="forward" aria-label="Adelantar 10 segundos en TV">${svg('forward')}</button>
+      </div>
+      <div class="sx-remote-sound">
+       <button type="button" data-tv="mute" aria-label="Silenciar la TV">${svg('sound')}</button>
+       <input type="range" class="sx-remote-volume" aria-label="Volumen del reproductor de TV" min="0" max="1" step=".01" value="1">
+       <span class="sx-remote-percent"></span>
+      </div>
+      <div class="sx-remote-options">
+       <label class="sx-tv-audio" hidden>Audio<select data-tv="audio"></select></label>
+       <label class="sx-tv-subtitle" hidden>Subtítulos<select data-tv="subtitle"></select></label>
+       <label class="sx-tv-quality" hidden>Calidad<select data-tv="quality"></select></label>
+      </div>
+      <button type="button" data-tv="next" hidden>${svg('next')}Siguiente episodio</button>
+     </fieldset>
+     <button type="button" data-tv="send" hidden>${svg('cast')}Enviar este video</button>
+     <div class="sx-remote-actions">
+      <button type="button" data-tv="stop" hidden>Detener en TV</button>
+      <button type="button" data-tv="disconnect">Desconectar</button>
+     </div>
+     <p class="sx-remote-error" role="alert"></p>
+    </div>
     <p class="sx-send-status" role="status" aria-live="polite"></p>
     <button type="button" class="sx-receiver" hidden>Elegir dispositivo</button>
     <details class="sx-mirror">
@@ -131,10 +161,17 @@ window.SxPlayer=(()=>{
   const receiver=find('.sx-receiver'),done=find('.sx-done')
   const sendForm=find('.sx-send'),tvCode=find('#sx-tv-code'),submit=find('.sx-submit')
   const sendStatus=find('.sx-send-status'),mirror=find('.sx-mirror')
+  const remote=find('.sx-remote'),castTitle=find('.sx-cast-title'),remoteTitle=find('.sx-remote-title')
+  const remotePlayer=find('.sx-remote-player'),remoteState=find('.sx-remote-state'),remoteError=find('.sx-remote-error')
+  const tvTime=find('.sx-remote-time'),tvLength=find('.sx-remote-length'),tvPercent=find('.sx-remote-percent')
+  const tvPosition=find('.sx-remote-position'),tvVolume=find('.sx-remote-volume')
+  const keys=['play','rewind','forward','mute','next','audio','subtitle','quality','send','stop','disconnect']
+  const pad=Object.fromEntries(keys.map(key=>[key,find('[data-tv="'+key+'"]')]))
   const loading=find('.sx-loading'),feedback=find('.sx-feedback')
   const level=find('.sx-level'),levelIcon=find('.sx-level-icon'),levelNotice=find('.sx-level-notice')
   const levelLabel=find('.sx-level-label'),levelValue=find('.sx-level-value')
   const root=document,stop=new AbortController()
+  const lounge=()=>root.documentElement?.classList.contains('sx-lounge')
   const on=(target,event,handler)=>target.addEventListener(event,handler,{signal:stop.signal})
   const pipSupported=!!(root.pictureInPictureEnabled&&video.requestPictureInPicture&&!video.disablePictureInPicture)
   const fullscreen=()=>root.fullscreenElement||root.webkitFullscreenElement
@@ -179,23 +216,29 @@ window.SxPlayer=(()=>{
    screen.classList.remove('sx-sleep')
    if(!video.paused&&!video.ended&&!panel&&!dragging){
     idleTimer=setTimeout(()=>{
+     if(lounge()&&!panel&&screen.contains(root.activeElement)&&root.activeElement!==screen)
+      screen.focus({preventScroll:true})
      if(!screen.querySelector('button:focus-visible,input:focus-visible'))hide()
     },3000)
    }
   }
   function setPanel(name='',focus=false){
    const previous=panel
+   if(previous==='cast'&&name!=='cast'){
+    stopRemote()
+    if(!submit.disabled)resetSend()
+    if(options.remoteOnly){close();return}
+   }
    panel=name
    for(const [id,box] of Object.entries(panels)){
     box.hidden=id!==panel
     buttons[id].setAttribute('aria-expanded',String(id===panel))
    }
-   if(previous==='cast'&&panel!=='cast'&&!submit.disabled)resetSend()
    if(panel){
     closeTip()
     if(!countdown.hidden)stopNext(true)
     if(panel==='cast')setupTv()
-    if(focus&&panel==='cast')(!sendForm.hidden&&!submit.disabled?tvCode:!receiver.hidden?receiver:done).focus()
+    if(focus&&panel==='cast')(!sendForm.hidden&&!submit.disabled?tvCode:!receiver.hidden?receiver:!remotePlayer.hidden?pad.play:done).focus()
     else if(focus)(panels[panel].querySelector('[aria-pressed=true]')||panels[panel].querySelector('button:not([hidden]):not(:disabled)'))?.focus()
    }else if(focus)buttons[previous]?.focus()
    show()
@@ -399,19 +442,216 @@ window.SxPlayer=(()=>{
     return ['Orbita','Bosque','Marea','Eclipse'].some(id=>video.src===new URL('./cortos/'+id+'.mp4',location.href).href)
    }catch{return false}
   }
+  // El mando representa exclusivamente el estado anunciado por el receptor.
+  // Nunca usamos el reloj ni el volumen del video local para mover sus barras.
+  let remoteView=null,reading=false,pollTimer,clockTimer
+  const lists=new WeakMap()
+  const linked=()=>!!tv?.linked()
+  const tvActive=view=>view&&view===remoteView&&panel==='cast'&&player.open
+  function castButton(){
+   const connected=linked()
+   buttons.cast.classList.toggle('sx-connected',connected)
+   buttons.cast.title=connected?'Control de TV':'Ver en TV'
+   buttons.cast.setAttribute('aria-label',buttons.cast.title)
+  }
+  function stopRemote(){
+   clearTimeout(pollTimer)
+   clearTimeout(clockTimer)
+   remoteView=null
+   remote.hidden=remotePlayer.hidden=true
+   pad.disconnect.disabled=false
+  }
+  function bar(input,value,max,label){
+   input.style.setProperty('--sx-fill',clamp(value/max*100,0,100)+'%')
+   input.setAttribute('aria-valuetext',label)
+  }
+  function progress(view){
+   const state=view.state
+   const dt=state.playing&&!state.paused?(Date.now()-view.time)/1000:0
+   return clamp(positive(state.at)+clamp(dt,0,4),0,positive(state.duration)||604799)
+  }
+  function paintClock(view){
+   clearTimeout(clockTimer)
+   if(!tvActive(view)||!view.state||document.hidden)return
+   const length=positive(view.state.duration)
+   const at=view.seeking?+tvPosition.value:progress(view)
+   if(!view.seeking){
+    tvPosition.max=Math.max(1,Math.floor(length))
+    tvPosition.disabled=!length
+    tvPosition.value=Math.floor(at)
+   }
+   tvTime.textContent=clock(at)
+   tvLength.textContent=length?clock(length):''
+   bar(tvPosition,at,length||604799,clock(at)+(length?' de '+clock(length):''))
+   if(view.state.playing&&!view.state.paused&&!view.seeking&&Date.now()-view.time<4000)
+    clockTimer=setTimeout(()=>paintClock(view),1000)
+  }
+  function paintVolume(value){
+   tvPercent.textContent=Math.round(value*100)+' %'
+   bar(tvVolume,value,1,tvPercent.textContent)
+  }
+  function selectTracks(key,list,selected){
+   const select=pad[key]
+   find('.sx-tv-'+key).hidden=!list.length
+   if(!list.length)return
+   const signature=JSON.stringify(list)
+   if(lists.get(select)!==signature){
+    lists.set(select,signature)
+    select.replaceChildren()
+    for(const {id,label,disabled} of list){
+     const opt=document.createElement('option')
+     opt.value=id
+     opt.textContent=label
+     opt.disabled=!!disabled
+     select.append(opt)
+    }
+   }
+   if(select.value!==selected)select.value=selected
+  }
+  function paintRemote(view){
+   const s=view.state,ready=view.connected&&!!s
+   const status=!view.connected?'Esperando la TV':!s?'Conectada':s.paused?'En pausa':s.playing?'Reproduciendo':'Cargando…'
+   if(remoteState.textContent!==status)remoteState.textContent=status
+   remote.dataset.connected=String(view.connected)
+   remoteTitle.textContent=s?.title||(view.connected?'Sin reproducción':'Conectando con tu TV…')
+   remotePlayer.hidden=pad.stop.hidden=!s
+   remotePlayer.disabled=pad.stop.disabled=!ready
+   pad.send.hidden=!view.received||!onSend||!options.canSend||!options.videoId||options.videoId===s?.id
+   pad.send.disabled=submit.disabled
+   if(!s)return
+   decorate(pad.play,s.paused?'play':'pause',s.paused?'Reanudar en TV':'Pausar en TV')
+   decorate(pad.mute,s.muted?'muted':'sound',s.muted?'Activar sonido en TV':'Silenciar la TV')
+   pad.mute.setAttribute('aria-pressed',String(!!s.muted))
+   pad.next.hidden=!s.hasNext
+   paintClock(view)
+   if(!view.volume){
+    const value=clamp(s.volume??1,0,1)
+    tvVolume.value=value
+    paintVolume(value)
+   }
+   const {audio=[],subtitles=[],qualities=[],audioIndex,subtitleIndex,quality}=s.media||{}
+   selectTracks('audio',audio.length?[{id:'auto',label:'Predeterminado'},...audio]:[],audioIndex||'auto')
+   selectTracks('subtitle',subtitles.length?[{id:'off',label:'Desactivados'},...subtitles]:[],subtitleIndex||'off')
+   selectTracks('quality',qualities.length?[{id:'auto',label:'Automática'},{id:'original',label:'Original'},
+    ...[...qualities].reverse().map(h=>({id:String(h),label:h+'p'}))]:[],quality||'auto')
+  }
+  function scheduleRemote(delay){
+   clearTimeout(pollTimer)
+   if(remoteView&&!document.hidden)pollTimer=setTimeout(readRemote,delay)
+  }
+  async function readRemote(){
+   const view=remoteView
+   if(!tvActive(view)||document.hidden)return
+   if(reading||view.sending){scheduleRemote(450);return}
+   if(!linked()){leaveRemote();return}
+   reading=true
+   const version=view.version
+   try{
+    const {state,connected,ack}=await tv.status()
+    if(!tvActive(view)||view.version!==version)return
+    if(!linked()){leaveRemote();return}
+    // Una respuesta anterior a la última orden no debe deshacer un salto.
+    if(connected&&view.seq>ack&&Date.now()-view.sentAt<6500)return
+    if(view.state?.id!==state?.id)view.seeking=view.volume=false
+    view.state=state?{...state,media:{...state.media}}:null
+    view.received=true;view.connected=connected;view.time=Date.now()
+    if(view.networkError){remoteError.textContent='';view.networkError=false}
+    paintRemote(view)
+   }catch(err){
+    if(!tvActive(view)||view.version!==version)return
+    if(!linked()){leaveRemote();return}
+    view.networkError=true
+    remoteError.textContent=err?.message||'Sin respuesta de la TV. Volviendo a conectar…'
+   }finally{
+    reading=false
+    if(tvActive(view)&&view.version===version)scheduleRemote(2400)
+   }
+  }
+  function leaveRemote(){
+   stopRemote();castButton();resetSend()
+   if(options.remoteOnly){close();return}
+   setupTv()
+   sendStatus.dataset.state='ok'
+   sendStatus.textContent='Control de TV desconectado.'
+  }
+  async function command(op,value){
+   const view=remoteView
+   if(!tvActive(view))return
+   if(op!=='disconnect'&&(!view.connected||!view.state))return
+   if(view.sending){
+    // Agrupa los cambios rápidos sin invertir el orden de los mensajes.
+    if(op==='seek'||op==='volume'||op==='disconnect')view.queued={op,value}
+    return
+   }
+   view.sending=true
+   if(op==='seek')view.target=value
+   view.version++
+   remoteError.textContent=''
+   clearTimeout(pollTimer)
+   try{
+    if(op==='disconnect'){
+     pad.disconnect.disabled=true
+     await tv.disconnect()
+     if(tvActive(view))leaveRemote()
+     else castButton()
+     return
+    }
+    const result=await tv.command(op,value)
+    if(!tvActive(view))return
+    view.seq=result.seq
+    view.sentAt=Date.now()
+    const s=view.state
+    s.at=progress(view);view.time=view.sentAt
+    if(op==='play'||op==='pause'){s.paused=op==='pause';s.playing=!s.paused}
+    if(op==='seek')s.at=value
+    if(op==='volume')s.volume=value
+    if(op==='mute')s.muted=value
+    if(op==='quality'&&s.media)s.media.quality=value
+    if((op==='audio'||op==='subtitle')&&s.media)s.media[op+'Index']=value
+    paintRemote(view)
+   }catch(err){
+    if(!tvActive(view))return
+    if(!linked()){leaveRemote();return}
+    remoteError.textContent=err?.message||'No se pudo enviar la orden a la TV.'
+    paintRemote(view)
+   }finally{
+    view.sending=false
+    if(tvActive(view)){
+     pad.disconnect.disabled=false
+     const next=view.queued
+     view.queued=view.target=null
+     if(next)command(next.op,next.value)
+     else scheduleRemote(550)
+    }
+   }
+  }
+  function startRemote(){
+   stopRemote()
+   const view=remoteView={version:0,state:null,connected:false}
+   remote.hidden=false
+   remoteError.textContent=''
+   paintRemote(view)
+   scheduleRemote(0)
+  }
+  function skipRemote(seconds){
+   const view=remoteView
+   if(!view?.state)return
+   const at=view.queued?.op==='seek'?view.queued.value:view.target??progress(view)
+   command('seek',clamp(Math.floor(at)+seconds,0,Math.min(604799,Math.floor(positive(view.state.duration)||604799))))
+  }
   function resetSend(){
    tvCode.value=''
    tvCode.removeAttribute('aria-invalid')
    tvCode.disabled=submit.disabled=false
-   submit.textContent='Enviar a TV'
+   submit.textContent=tv?'Enviar y controlar':'Enviar a TV'
    sendStatus.textContent=''
    sendStatus.dataset.state=''
   }
-  async function sendVideo(e){
+  async function sendVideo(e,paired=false){
    e.preventDefault()
-   if(!options.canSend||!onSend||submit.disabled||sendForm.hidden)return
-   const code=tvCode.value.trim()
-   if(!/^[0-9]{6}$/.test(code)){
+   if(!options.canSend||!onSend||submit.disabled||(paired?!linked():sendForm.hidden))return
+   const code=paired?'':tvCode.value.trim()
+   if(!paired&&!/^[0-9]{6}$/.test(code)){
     tvCode.setAttribute('aria-invalid','true')
     sendStatus.dataset.state='error'
     sendStatus.textContent='Escribe los seis dígitos que aparecen en tu TV.'
@@ -420,16 +660,23 @@ window.SxPlayer=(()=>{
    }
    const current=options
    tvCode.removeAttribute('aria-invalid')
-   tvCode.disabled=submit.disabled=true
+   tvCode.disabled=submit.disabled=pad.send.disabled=true
    submit.textContent='Enviando…'
    sendStatus.textContent=''
    try{
-    await onSend(code)
+    const result=await onSend(code)
     if(current!==options||!player.open)return
     sendForm.hidden=true
     sendStatus.dataset.state='ok'
-    sendStatus.textContent='Video enviado. Continúa la reproducción con el control de tu TV.'
-    if(panel==='cast')done.focus()
+    if(result?.remote&&linked()){
+     castButton()
+     sendStatus.textContent='Video enviado a la TV.'
+     if(panel==='cast')setupTv()
+     else report('Video enviado a la TV')
+    }else if(panel==='cast'){
+     sendStatus.textContent='Video enviado. Continúa la reproducción con el control de tu TV.'
+     done.focus()
+    }
     else report('Video enviado a la TV')
    }catch(err){
     if(current!==options||!player.open)return
@@ -439,12 +686,23 @@ window.SxPlayer=(()=>{
    }finally{
     if(current===options){
      tvCode.value=''
-     tvCode.disabled=submit.disabled=false
-     submit.textContent='Enviar a TV'
+     tvCode.disabled=submit.disabled=pad.send.disabled=false
+     submit.textContent=tv?'Enviar y controlar':'Enviar a TV'
     }
    }
   }
   function setupTv(){
+   const connected=linked()
+   castButton()
+   panels.cast.dataset.remote=String(connected)
+   castTitle.hidden=mirror.hidden=connected
+   done.textContent=connected||options.remoteOnly?'Cerrar':'Entendido'
+   if(connected){
+    sendForm.hidden=receiver.hidden=true
+    startRemote()
+    return
+   }
+   remote.hidden=true
    sendForm.hidden=!options.canSend||!onSend||sendStatus.dataset.state==='ok'
    mirror.open=!options.canSend
    const apple=typeof video.webkitShowPlaybackTargetPicker==='function'
@@ -657,6 +915,35 @@ window.SxPlayer=(()=>{
   on(runNext,'click',nextEpisode)
   on(receiver,'click',sendToTv)
   on(sendForm,'submit',sendVideo)
+  on(pad.send,'click',e=>sendVideo(e,true))
+  on(pad.play,'click',()=>command(remoteView?.state?.paused?'play':'pause'))
+  on(pad.rewind,'click',()=>skipRemote(-10))
+  on(pad.forward,'click',()=>skipRemote(10))
+  on(pad.mute,'click',()=>command('mute',!remoteView?.state?.muted))
+  for(const op of ['next','stop','disconnect'])on(pad[op],'click',()=>command(op))
+  for(const op of ['audio','subtitle','quality'])on(pad[op],'change',()=>command(op,pad[op].value))
+  for(const [input,kind,op] of [[tvPosition,'seeking','seek'],[tvVolume,'volume','volume']]){
+   on(input,'input',()=>{
+    if(!remoteView?.state)return
+    remoteView[kind]=true
+    if(op==='seek')paintClock(remoteView)
+    else paintVolume(+input.value)
+   })
+   on(input,'change',()=>{
+    if(!remoteView?.state)return
+    remoteView[kind]=false
+    command(op,+input.value)
+   })
+   for(const event of ['blur','pointercancel'])on(input,event,()=>{
+    if(!remoteView?.[kind])return
+    remoteView[kind]=false
+    paintRemote(remoteView)
+   })
+  }
+  on(root,'visibilitychange',()=>{
+   if(document.hidden){clearTimeout(pollTimer);clearTimeout(clockTimer)}
+   else if(remoteView)scheduleRemote(0)
+  })
   on(done,'click',()=>setPanel('',true))
   on(ui,'click',e=>{
    const b=e.target.closest('[data-choice]')
@@ -675,6 +962,8 @@ window.SxPlayer=(()=>{
    syncRate();setPanel('',e.detail===0)
   })
   on(screen,'pointerdown',e=>{
+   if(options.remoteOnly)return
+   if(panel==='cast'&&gesture.contains(e.target))touchAt=Date.now()
    if(panel&&!panels[panel].contains(e.target)&&!buttons[panel].contains(e.target))setPanel()
    if(!gesture.contains(e.target)||e.pointerType==='mouse')show()
   })
@@ -716,12 +1005,74 @@ window.SxPlayer=(()=>{
    else if(!countdown.hidden){e.preventDefault();stopNext(true)}
    else if(fullscreen()===screen){e.preventDefault();toggleFull()}
   })
+  function navigateTv(e,key){
+   const active=root.activeElement
+   const horizontal=key==='arrowleft'||key==='arrowright'
+   const dir=key==='arrowleft'||key==='arrowup'?-1:1
+   const surface=panel?panels[panel]:!error.hidden?error:screen
+   const targets=[...surface.querySelectorAll('button:enabled,input:enabled,select:enabled,summary')]
+    .filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible')
+   if(!targets.includes(active)){
+    if(!panel&&error.hidden&&horizontal&&!options.remoteOnly)return false
+    const preferred=!countdown.hidden?runNext:!next.hidden?next:dir<0?back:buttons.play
+    const focus=targets.includes(preferred)?preferred:targets[0]
+    focus?.focus()
+    return true
+   }
+   if(horizontal&&active===position)return false
+   if(active.matches('select')||horizontal&&active.matches('input'))return false
+   // El mando recorre la geometría real, incluidos los menús de varias columnas.
+   const center=el=>{
+    const rect=el.getBoundingClientRect()
+    return [rect.left+rect.width/2,rect.top+rect.height/2,rect.width]
+   }
+   const [x,y]=center(active)
+   let closest,score=Infinity
+   for(const el of targets){
+    if(el===active)continue
+    const [cx,cy,width]=center(el)
+    const ahead=dir*(horizontal?cx-x:cy-y)
+    if(ahead<5)continue
+    const across=horizontal?Math.abs(cy-y):Math.max(0,Math.abs(cx-x)-width/2)
+    const distance=ahead+across*3
+    if(distance<score){score=distance;closest=el}
+   }
+   closest?.focus()
+   return true
+  }
   on(root,'keydown',e=>{
    if(!player.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return
    const key=e.key.toLowerCase()
    if(key==='escape'&&panel){e.preventDefault();setPanel('',true);return}
    if(key==='escape'&&!countdown.hidden){e.preventDefault();stopNext(true);return}
-   if(!error.hidden||panel)return
+   if(lounge()){
+    if(key==='escape'){
+     e.preventDefault()
+     if(fullscreen()===screen)toggleFull()
+     else close()
+     return
+    }
+    if(['enter','ok','select','accept'].includes(key)){
+     const active=root.activeElement
+     if(active?.matches('input,select'))return
+     e.preventDefault()
+     if(e.repeat)return
+     if(active?.matches('button,summary'))active.click()
+     else if(!panel&&!options.remoteOnly&&error.hidden)togglePlay()
+     return
+    }
+    if(!e.shiftKey&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)){
+     show()
+     if(navigateTv(e,key)){e.preventDefault();return}
+     if(e.target!==position&&e.target.matches?.('input,select'))return
+    }
+   }
+   if(!error.hidden||panel||options.remoteOnly)return
+   if(key==='enter'&&[screen,video,player].includes(e.target)){
+    e.preventDefault()
+    if(!e.repeat)togglePlay()
+    return
+   }
    if(e.target===volume&&['arrowup','arrowdown','arrowleft','arrowright','home','end'].includes(key))return
    if(key===' '&&e.target.closest?.('button:focus-visible'))return
    if(fullscreen()===screen&&(key==='arrowup'||key==='arrowdown')){
@@ -733,6 +1084,8 @@ window.SxPlayer=(()=>{
    }
    const shortcuts={
     ' ':togglePlay,k:togglePlay,m:mute,f:toggleFull,c:toggleSubtitles,
+    mediaplaypause:togglePlay,mediaplay:()=>{if(video.paused)togglePlay()},mediapause:()=>video.pause(),
+    mediatracknext:nextEpisode,mediarewind:()=>skip(-10),mediafastforward:()=>skip(10),
     arrowleft:()=>skip(-10),j:()=>skip(-10),arrowright:()=>skip(10),l:()=>skip(10),
     arrowup:()=>setVolume(video.volume+.05),arrowdown:()=>setVolume(video.volume-.05),
     home:()=>seek(0),end:()=>{if(duration())seek(duration())}
@@ -764,7 +1117,7 @@ window.SxPlayer=(()=>{
   }
   function clear(){
    for(const timer of [idleTimer,busyTimer,feedbackTimer,tapTimer,mouseTimer])clearTimeout(timer)
-   stopNext();closeTip();frames.clear();failures=0;resetSend();resetLevel()
+   stopNext();closeTip();frames.clear();failures=0;resetSend();resetLevel();stopRemote()
    if(inFlight){inFlight.onload=inFlight.onerror=null;inFlight.removeAttribute('src');inFlight=null}
    dragging=false;preview=null;previousTap=null
    panel='';previousSubtitle='off'
@@ -775,6 +1128,8 @@ window.SxPlayer=(()=>{
   function reset(config){
    clear()
    options={...config}
+   screen.classList.toggle('sx-remote-only',!!options.remoteOnly)
+   castButton()
    title.textContent=options.title||''
    buttons.next.hidden=!options.hasNext
    buttons.pip.hidden=!pipSupported
@@ -803,7 +1158,7 @@ window.SxPlayer=(()=>{
   player.append(screen)
   player.classList.add('sx-player')
   video.controls=false
-  return {reset,sync,show,hide,destroy}
+  return {reset,sync,show,hide,destroy,openTV:()=>setPanel('cast')}
  }
  return {create}
 })()

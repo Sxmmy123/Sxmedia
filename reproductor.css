@@ -63,6 +63,13 @@
   outline: 2px solid white;
   outline-offset: 2px;
 }
+.sx-lounge .sx-screen :is(button,input,select,summary):focus {
+  outline: 3px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--sx-red);
+  scroll-margin: 10px;
+}
+.sx-lounge .sx-screen .sx-position:focus { height: 22px; margin-block: auto; }
 .sx-screen button:disabled { cursor: default; opacity: .42; }
 .sx-screen svg { display: block; pointer-events: none; }
 .sx-screen [data-sx], .sx-screen .top .back {
@@ -462,6 +469,139 @@
 }
 @media (max-height: 480px) {
   #sx-cast { bottom: max(8px, env(safe-area-inset-bottom)); max-height: calc(100% - 24px); }
+}
+/* El mando puede abrirse desde el catálogo sin reproducir un segundo video. */
+.sx-screen .top .sx-connected svg, .sx-remote-head svg { color: #ff5b6c; }
+.sx-remote-only .sx-gesture, .sx-remote-only .sx-controls, .sx-remote-only .sx-loading,
+.sx-remote-only .sx-skip, .sx-remote-only .top :is([data-sx], #compat),
+.sx-remote-only #playerror, .sx-remote-only #next { display: none !important; }
+.sx-screen.sx-remote-only #playerror ~ .sx-ui { visibility: visible; }
+.sx-remote-only video[poster] { object-fit: cover; object-position: 50% 40%; }
+.sx-remote-only::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#08090e77, #08090e30 22%, #08090ed6 82%, #08090efa);
+  pointer-events: none;
+}
+#sx-cast[data-remote="true"] {
+  --sx-width: 420px;
+  padding: 20px;
+  border-radius: 20px;
+  background: linear-gradient(155deg,#29272bee,#141418fa 54%);
+  box-shadow: 0 18px 64px #0009;
+}
+.sx-remote-only #sx-cast {
+  inset: calc(50% + 24px) auto auto 50%;
+  transform: translate(-50%,-50%);
+  max-height: calc(100% - 88px - env(safe-area-inset-bottom));
+}
+.sx-remote-head, .sx-remote-clock, .sx-remote-transport, .sx-remote-sound,
+.sx-remote-options, .sx-remote-actions { display: flex; align-items: center; }
+.sx-remote-head { gap: 9px; font-size: 15px; font-weight: 650; }
+.sx-remote-head svg { width: 22px; height: 22px; }
+.sx-remote-state { margin-left: auto; color: #c9c8cc; font-size: 13px; font-weight: 500; }
+.sx-remote[data-connected="true"] .sx-remote-state::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #79e3ad;
+}
+.sx-remote .sx-remote-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 18px 0 2px;
+  font-size: clamp(18px, 4.8vw, 23px);
+  letter-spacing: -.025em;
+  line-height: 1.24;
+}
+.sx-remote-player { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
+.sx-remote-player:disabled { opacity: .55; }
+.sx-screen .sx-remote input[type=range] {
+  display: block;
+  width: 100%;
+  height: 38px;
+  min-width: 0;
+  background: linear-gradient(90deg, var(--sx-slider, var(--sx-red)) var(--sx-fill,0%), #ffffff36 var(--sx-fill,0%)) center/100% 5px no-repeat;
+}
+.sx-remote input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  background: var(--sx-slider, var(--sx-red));
+  border-radius: 50%;
+}
+.sx-remote input::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  background: var(--sx-slider, var(--sx-red));
+  border-radius: 50%;
+  border: 0;
+}
+.sx-remote input::-moz-range-track { background: transparent; }
+.sx-remote-clock, .sx-remote-percent { font-size: 13px; font-variant-numeric: tabular-nums; color: #cecdd2; }
+.sx-remote-clock { justify-content: space-between; margin-top: -5px; }
+.sx-remote-transport { gap: clamp(17px,5vw,36px); justify-content: center; margin: 7px 0; }
+.sx-remote [data-tv] { min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.sx-remote-transport [data-tv], .sx-remote [data-tv=mute] { width: 48px; height: 48px; flex: none; border-radius: 50%; }
+.sx-remote-transport svg { width: 34px; height: 34px; }
+.sx-remote-transport [data-tv=play] { width: 64px; height: 64px; background: #fff; color: #111; }
+.sx-remote-transport [data-tv=play] svg { width: 29px; height: 29px; }
+.sx-remote-sound { --sx-slider: white; gap: 9px; margin-left: -8px; }
+.sx-remote [data-tv=mute] svg { width: 24px; height: 24px; }
+.sx-remote-percent { min-width: 45px; text-align: right; }
+.sx-remote-options { gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.sx-remote-options label { color: #c9c8cd; font-size: 13px; font-weight: 500; flex: 1 1 95px; min-width: 0; margin: 9px 0 2px; }
+.sx-remote-options select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0 5px;
+  margin-top: 5px;
+  text-overflow: ellipsis;
+  background: #242429;
+  border: 1px solid #ffffff28;
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sx-remote select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sx-remote [data-tv=next], .sx-remote [data-tv=send] { display: flex; width: 100%; margin: 10px 0 0; background: #ffffff12; }
+.sx-remote [data-tv=next] svg, .sx-remote [data-tv=send] svg { width: 18px; height: 18px; }
+.sx-remote [data-tv=send] { background: #fff; color: #121216; }
+.sx-remote-actions { margin: 14px 0 6px; border-top: 1px solid #ffffff21; padding-top: 4px; }
+.sx-remote-actions button { flex: 1; }
+.sx-remote-actions [data-tv=disconnect] { color: #ff98a4; }
+.sx-remote .sx-remote-error { color: #ffabb4; }
+.sx-remote-error:empty { display: none; }
+.sx-remote button:hover:not(:disabled) { box-shadow: inset 0 0 0 50px #bdbdc325; }
+.sx-remote button:active:not(:disabled) { transform: scale(.96); }
+@media (max-width: 560px), (max-height: 690px) {
+  #sx-cast[data-remote="true"] {
+    padding: 15px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    max-height: calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .sx-remote-only #sx-cast[data-remote="true"] { bottom: auto; max-height: calc(100% - 84px - env(safe-area-inset-bottom)); }
+  .sx-remote-transport { margin: 3px 0; }
+  .sx-remote-options select { font-size: 16px; }
+}
+@media (max-height: 480px) and (min-width: 620px) {
+  #sx-cast[data-remote="true"] { --sx-width: 660px; }
+  .sx-remote-player { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; }
+  .sx-remote-position, .sx-remote-clock, .sx-remote-transport { grid-column: 1; }
+  .sx-remote-sound { grid-area: 1 / 2 / 3 / 3; }
+  .sx-remote-options { grid-area: 3 / 2; }
+  .sx-remote [data-tv=next] { grid-column: 1 / -1; }
+  .sx-remote .sx-remote-title { margin-top: 9px; -webkit-line-clamp: 1; }
+  .sx-remote-transport [data-tv=play] { width: 52px; height: 52px; }
+  .sx-remote-options label { flex-basis: 74px; margin-block: 0; }
 }
 .sx-rates { --sx-width: 392px; }
 .sx-rates > div { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 2px; }

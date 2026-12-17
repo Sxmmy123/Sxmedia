@@ -2,6 +2,7 @@
 window.SxFamily=(()=>{
  const palette=['#b71532','#1275b9','#d75012','#00826e','#8051c3','#313657','#ca4070','#867136']
  const names=['Cereza','Océano','Mandarina','Bosque','Violeta','Noche','Fresa','Miel']
+ const tvIcon='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6M3 12a8 8 0 0 1 8 8m-8-4a4 4 0 0 1 4 4m-4 0h.1"/></svg>'
  const faces=[
  '<path d="M18 27 27 30M46 30l9-3M21 44q15 17 30 0"/>',
  '<path d="M17 33q6-11 12 0m14 0q6-11 12 0M21 43q15 24 30 0Z" fill="#fff"/>',
@@ -34,6 +35,7 @@ window.SxFamily=(()=>{
    finally{pending=false;panel.removeAttribute('aria-busy')}
   }
   const render=(title,html)=>{
+   panel.classList.remove('who-tv','who-tv-qr')
    panel.innerHTML='<section><button type="button" class="who-close" aria-label="Volver al catálogo">'+icon('close')+'</button><h2 id="who-title">'+title+'</h2>'+html+'<p class="who-error" role="alert"></p></section>'
    $('.who-close').onclick=()=>panel.close()
    if(!panel.open)panel.showModal()
@@ -45,15 +47,16 @@ window.SxFamily=(()=>{
    render(kid?'Modo infantil':'¿Quién está viendo?',
     '<div class="who-grid">'+cards+(!kid&&people.length<6?'<button class="who-person" id="who-add"><span class="who-face who-plus">'+icon('plus')+'</span><b>Añadir perfil</b></button>':'')+'</div>'+
     (kid?'<p>Solo puedes ver los videos que el administrador marcó como aptos. Para cambiar de cuenta, cierra sesión.</p>':'')+
-    '<div class="who-controls">'+(!kid?'<button id="who-edit">'+(edit?'Listo':'Editar perfiles')+'</button>'+(remote?'<button id="who-devices">Dispositivos</button>':''):'')+
-    '<button id="who-receive">Recibir en TV</button><button class="install" data-install hidden>Instalar</button><button id="who-out">Cerrar sesión</button></div>'+
+    '<div class="who-controls"><button id="who-receive">'+tvIcon+'Recibir en TV</button>'+
+    (!kid?'<button id="who-edit">'+(edit?'Listo':'Editar perfiles')+'</button>'+(remote?'<button id="who-devices">Dispositivos</button>':''):'')+
+    '<button class="install" data-install hidden>Instalar</button><button id="who-out">Cerrar sesión</button></div>'+
     (!kid?'<p class="who-note">Cada perfil tiene su propia lista, sus recomendaciones y su progreso.</p>':''))
    install()
    if($('#who-edit'))$('#who-edit').onclick=()=>chooser(!edit)
    if($('#who-add'))$('#who-add').onclick=()=>editor()
    if($('#who-devices'))$('#who-devices').onclick=devices
    $('#who-out').onclick=()=>lock(exit)
-   $('#who-receive').onclick=()=>lock(television)
+   $('#who-receive').onclick=receiveTV
    for(const b of panel.querySelectorAll('[data-p]')){
     const person=people[+b.dataset.p]
     b.onclick=()=>{
@@ -90,37 +93,156 @@ window.SxFamily=(()=>{
    }
    $('input[name=name]').focus({preventScroll:true})
   }
-  let watching=''
+  // La TV se vincula al perfil activo. Solo se codifica el PIN de un uso.
+  let watching
   function stopTV(){
-   const code=watching
-   watching=''
+   if(!watching)return
+   const {code,timer,clock}=watching
+   watching=null
+   clearTimeout(timer);clearInterval(clock)
    if(code)call('cancelReceiver',{code}).catch(()=>{})
   }
-  panel.addEventListener('close',stopTV)
-  async function television(){
-   const {code}=await call('receiver')
-   if(!panel.open){call('cancelReceiver',{code}).catch(()=>{});return}
-   watching=code
-   render('Recibir en TV','<p>En el otro equipo, entra con el mismo perfil, abre el video y elige <b>Ver en TV</b>. Introduce este código.</p>'+
-    '<div aria-label="Código de vinculación" id="who-code">'+esc(code)+'</div><p>Un solo uso · Válido durante 5 minutos</p><div class="who-controls"><button id="who-return">Cancelar</button></div>')
-   $('#who-return').onclick=()=>{stopTV();chooser()}
-   const poll=async()=>{
-    if(watching!==code||!panel.open)return
-    try{
-     const result=await call('receive',{code})
-     if(watching!==code||!panel.open)return
-     if(result.waiting){setTimeout(poll,2500);return}
-     watching=''
-     const play=await receive(result)
-     if(!panel.open)return
-     panel.close()
-     play()
-    }catch(e){
-     if(watching===code)stopTV()
-     if($('.who-error'))$('.who-error').textContent=e.message
-    }
+  function returnToProfiles(){
+   stopTV()
+   chooser()
+   $('#who-receive').focus()
+  }
+  panel.addEventListener('close',()=>{
+   if(panel.open)return
+   stopTV()
+   if(panel.classList.contains('who-tv'))panel.replaceChildren()
+  })
+  panel.addEventListener('cancel',e=>{
+   if(panel.classList.contains('who-tv')){e.preventDefault();returnToProfiles()}
+  })
+  // El mando recorre los botones visibles respetando su ubicación en pantalla.
+  panel.addEventListener('keydown',e=>{
+   if(!panel.open||e.defaultPrevented||$('#who-form')||e.altKey||e.ctrlKey||e.metaKey)return
+   if(panel.classList.contains('who-tv')&&['Escape','Backspace','BrowserBack','GoBack'].includes(e.key)){
+    e.preventDefault();e.stopPropagation();returnToProfiles();return
    }
-   setTimeout(poll,2000)
+   if(['OK','Select','Accept'].includes(e.key)&&e.target.matches('button')){
+    e.preventDefault();e.stopPropagation();if(!e.repeat)e.target.click()
+    return
+   }
+   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+   if(!dir)return
+   e.preventDefault();e.stopPropagation()
+   const center=b=>{const r=b.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+   const [x,y]=center(e.target),[dx,dy]=dir
+   let nearest,distance=Infinity
+   for(const b of panel.querySelectorAll('button:not(:disabled)')){
+    if(!b.getClientRects().length)continue
+    const [bx,by]=center(b),ahead=(bx-x)*dx+(by-y)*dy
+    const score=ahead+2*Math.abs((bx-x)*dy+(by-y)*dx)
+    if(ahead>4&&score<distance){nearest=b;distance=score}
+   }
+   nearest?.focus()
+  })
+  async function television(){
+   stopTV()
+   const profile=model.profiles.find(p=>p.id===model.current)
+   if(!profile||user()?.profile!==profile.id)throw Error('Cambió el perfil. Vuelve a abrir tu cuenta.')
+   const session=watching={},current=()=>watching===session&&panel.open
+   panel.classList.remove('who-tv-qr')
+   panel.classList.add('who-tv')
+   panel.innerHTML='<section><div class="who-tv-top"><img src="./sxmedia.png" alt="SXMEDIA">'+
+    '<div class="who-tv-profile">'+avatar(profile)+'<span>'+esc(profile.name)+(profile.kids?' · Infantil':'')+'</span></div></div>'+
+    '<div class="who-tv-main"><div class="who-tv-copy">'+
+    '<div id="who-status" role="status">Preparando la conexión…</div><h2 id="who-title">Recibir en TV</h2>'+
+    '<div id="who-pair" hidden><p id="who-help"></p><p id="who-manual"></p>'+
+    '<div aria-label="Código de vinculación" class="who-digits"></div>'+
+    '<div class="who-expiry">Un solo uso · Caduca en <time id="who-time" role="timer"></time></div></div>'+
+    '<p class="who-error" role="alert"></p>'+
+    '<div class="who-controls"><button id="who-return">'+icon('back')+'Volver</button>'+
+    '<button id="who-renew" hidden>'+icon('reload')+'Nuevo código</button></div></div>'+
+    '<div class="who-qr-box" hidden><svg id="who-qr" role="img" aria-label="QR de vinculación"></svg></div></div></section>'
+   panel.scrollTop=0
+   $('#who-return').onclick=returnToProfiles
+   $('#who-return').focus({preventScroll:true})
+   $('#who-renew').onclick=()=>lock(television)
+   function clearCode(status){
+    clearInterval(session.clock)
+    $('#who-pair').hidden=$('.who-qr-box').hidden=true
+    $('.who-digits').textContent=''
+    $('.who-digits').removeAttribute('id')
+    $('#who-qr').replaceChildren()
+    $('#who-status').textContent=status
+    panel.classList.remove('who-tv-qr')
+   }
+   function failed(message){
+    if(!current())return
+    stopTV()
+    clearCode('Sin vincular')
+    $('.who-error').textContent=message
+    $('#who-renew').hidden=false
+    $('#who-renew').focus({preventScroll:true})
+   }
+   let result
+   try{result=await call('receiver',{remote:true})}
+   catch(e){failed(e.message);return}
+   const code=String(result.code)
+   if(!/^\d{6}$/.test(code)){failed('No se pudo generar el código. Vuelve a intentarlo.');return}
+   if(!current()){call('cancelReceiver',{code}).catch(()=>{});return}
+   session.code=code
+   let qr=false
+   if(result.remote===true&&typeof window.SxQR==='function'){
+    try{
+     const svg=$('#who-qr')
+     window.SxQR(svg,'https://sxmmy123.github.io/Sxmedia/#tv='+code)
+     qr=!!svg.childElementCount
+    }catch{} // El código manual funciona también sin el generador de QR.
+   }
+   panel.classList.toggle('who-tv-qr',qr)
+   $('.who-qr-box').hidden=!qr
+   $('#who-help').textContent=qr?'Escanea el QR con tu celular y entra en Sxmedia con este mismo perfil.':'Abre Sxmedia en otro dispositivo y entra con este mismo perfil.'
+   $('#who-manual').textContent=(qr?'O elige':'Elige')+' «Ver en TV» en el reproductor e introduce este código.'
+   $('.who-digits').textContent=code
+   $('.who-digits').id='who-code'
+   $('#who-pair').hidden=$('#who-renew').hidden=false
+   const until=Date.now()+300000
+   function tick(){
+    const seconds=Math.ceil((until-Date.now())/1000)
+    if(seconds<=0){failed('El código caducó. Genera otro para continuar.');return}
+    $('#who-time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+   }
+   tick()
+   session.clock=setInterval(tick,1000)
+   const waiting='Esperando conexión'
+   $('#who-status').textContent=waiting
+   let failures=0
+   async function poll(){
+    if(!current())return
+    let delivery
+    try{
+     delivery=await call('receive',{code})
+    }catch(e){
+     if(!current())return
+     if((!e.status||e.status>=500)&&++failures<=3){
+      $('#who-status').textContent='Reconectando…'
+      session.timer=setTimeout(poll,3000)
+     }else failed(e.message)
+     return
+    }
+    if(!current())return
+    if(delivery.waiting){
+     if(failures)$('#who-status').textContent=waiting
+     failures=0
+     session.timer=setTimeout(poll,2000)
+     return
+    }
+    session.code=null
+    clearCode('TV vinculada')
+    $('#who-renew').hidden=true
+    try{
+     const start=await receive(delivery)
+     if(!current())return
+     stopTV()
+     panel.close()
+     start()
+    }catch(e){failed(e.message)}
+   }
+   session.timer=setTimeout(poll,1200)
   }
   function devices(){
    render('Tus dispositivos','<p>Estos navegadores pueden volver a entrar sin escribir la contraseña.</p><div class="who-list">'+(model.devices.map((d,i)=>'<div><div><b>'+esc(d.label)+'</b><small>'+(d.used?'Último acceso · '+esc(new Date(d.used).toLocaleString('es-BO',{dateStyle:'medium',timeStyle:'short'})):'Vinculado')+'</small></div>'+(d.current?'<span>Este dispositivo</span>':'<button data-d="'+i+'">Desvincular</button>')+'</div>').join('')||'<p>No hay dispositivos recordados.</p>')+'</div><div class="who-controls"><button id="who-back">Volver</button></div>')
@@ -137,6 +259,14 @@ window.SxFamily=(()=>{
    $('#who-out').onclick=exit
    model=await call('list')
    if(panel.open)chooser()
+  })
+  const receiveTV=()=>lock(async()=>{
+   if(!user()?.member||watching)return
+   if(!panel.open){
+    render('Recibir en TV','<p>Preparando el perfil…</p>')
+    model=await call('list')
+   }
+   if(panel.open)await television()
   })
   const first=async function(){
    if(!user()?.member)return
@@ -158,7 +288,7 @@ window.SxFamily=(()=>{
   document.addEventListener('visibilitychange',heartbeat)
   window.addEventListener('storage',e=>{if(e.key==='sx-profile-change'&&user()?.member)heartbeat()})
   setInterval(heartbeat,40000)
-  return {open,first}
+  return {open,first,receiveTV}
  }
  return {avatar,init}
 })()

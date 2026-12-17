@@ -1,0 +1,27 @@
+#sx-tv-hub{display:inline-flex;align-items:center;gap:7px;padding:0 7px;min-height:40px;color:#fff;font-weight:650;font-size:14px;white-space:nowrap}
+#sx-tv-hub.linked{color:#7ce7b4}
+#sx-tv-hub.linked svg{filter:drop-shadow(0 0 6px #42e2a160)}
+#sx-tv-hub:focus-visible,#sx-tv-hub:hover{background:#ffffff1c;border-radius:7px}
+#sx-tv-pair{width:min(400px,92vw);max-height:92dvh;background:#18181e;border:1px solid #ffffff20;color:white;padding:0;margin:auto;border-radius:18px;box-shadow:0 18px 64px #000b}
+#sx-tv-pair section{position:relative;padding:30px}
+#sx-tv-pair h2{font:700 28px/1.15 "Segoe UI",sans-serif;letter-spacing:-.04em;margin:15px 0 10px}
+#sx-tv-pair p,#sx-tv-pair label{font-size:15px;color:#ceced5;line-height:1.5;display:block}
+#sx-tv-pair p{margin:0 0 20px}
+#sx-tv-pair p[role=alert]{color:#ff9ca7;margin:10px 0}
+#sx-tv-pair p:empty{display:none}
+#sx-tv-pair button{font-weight:650;min-height:44px;justify-content:center;color:white;display:flex;width:100%;border-radius:8px}
+#sx-tv-pair #sx-tv-x{position:absolute;top:14px;right:14px;font-size:28px;background:#ffffff10;border-radius:50%;width:44px}
+#sx-tv-pair input{display:block;margin:7px 0 14px;border-radius:9px;background:#0b0b0e;border:1px solid #ffffff4a;color:white;letter-spacing:.32em;text-align:center;padding:12px 0 12px .32em;width:100%;font-size:28px;font-weight:660;font-variant-numeric:tabular-nums}
+#sx-tv-pair form button,#sx-tv-unpair{background:#e4102b}
+#sx-tv-pair #sx-tv-receive{margin-top:12px;background:#ffffff10}
+#sx-tv-pair button:hover{filter:brightness(1.18)}
+.tv-pair-icon{display:grid;place-items:center;background:#ee15301f;color:#ff3753;width:48px;height:48px;border-radius:14px}
+.tv-pair-icon svg{width:28px;height:28px}
+@media(max-width:1080px){#sx-tv-hub span{display:none}#sx-tv-hub{padding:0 4px;min-width:32px}}
+.sx-lounge .sx-pc,.sx-lounge .install{display:none!important}
+.sx-lounge .sx-card:focus-within{z-index:3}
+.sx-lounge :is(input,button,a,select):focus-visible{outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 6px #e7102b;border-radius:6px}
+.sx-lounge :is(.sx-tile,.sx-details,.sx-folder,button){scroll-margin:96px 6vw 48px}
+.sx-lounge #sx-tv-hub{background:#ffffff14;border-radius:7px}
+.sx-lounge #sx-tv-hub span{display:inline}
+@media(max-width:880px){.sx-lounge #sx-tv-hub span{display:none}}

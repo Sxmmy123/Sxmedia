@@ -385,16 +385,12 @@ $('#reveal').onclick=()=>{
  $('#reveal').textContent=visible?'Ocultar':'Mostrar'
  $('#reveal').setAttribute('aria-label',visible?'Ocultar contraseña':'Mostrar contraseña')
 }
-let startOnScreen
+let tvWatch
 const familyControls=window.SxFamily.init({request,user:()=>session,icon,esc,install:installButtons,
- receive:async({id,at})=>{
-  let title=items.find(x=>x.id===id)
-  if(!title){await load(true);title=items.find(x=>x.id===id)}
-  if(!title||!startOnScreen)throw Error('El título no está disponible en este perfil.')
-  return ()=>{title.at=at;title.watched=false;startOnScreen(title)}
- },
+ receive:result=>tvWatch.receive(result),
  remote:true,exit:signOut,
  replace:async (s,reload=true)=>{
+  if(session?.profile!==s.profile)tvWatch?.tv?.reset()
   session=s
   $('#account').innerHTML=avatar(s.profiles[0])+icon('down')
   $('#account').title=s.profiles[0].name+' · Mi cuenta'
@@ -418,6 +414,7 @@ async function load(force=false){
  items=data.items;scanErrors=data.errors
  setupCatalog()
  catalog.load(items,!force)
+ if(!force)setTimeout(()=>tvWatch?.tv?.offer(),0)
 }
 function showModal(html){
  $('#contents').innerHTML=html
@@ -442,8 +439,16 @@ function setupCatalog(){
   }
   watch.play(x,catalog.next(x),reset)
  }
- startOnScreen=play
- const watch=window.SxWatch.create({address,request,notice,viewer:()=>session.profile,canSend:()=>!!session?.member,
+ const watch=tvWatch=window.SxWatch.create({address,request,notice,viewer:()=>session.profile,canSend:()=>!!session?.member,
+  library:{
+   find:id=>items.find(x=>x.id===id),next:x=>catalog.next(x),receiveTV:()=>familyControls.receiveTV(),
+   async resolve(id){
+    let title=this.find(id)
+    if(!title){await load(true);title=this.find(id)}
+    if(!title)throw Error('El título no está disponible en este perfil.')
+    return title
+   }
+  },
   onReturn:next=>{
    if(next)return play(next)
    request('family',{action:'idle'}).catch(()=>{})

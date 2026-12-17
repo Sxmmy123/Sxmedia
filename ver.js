@@ -2,12 +2,12 @@
 // El reloj del reproductor siempre representa la película completa, incluso
 // cuando FFmpeg entrega un fragmento que comienza en el segundo solicitado.
 window.SxWatch={
- create({address,request,notice,viewer,onReturn,canSend}){
+ create({address,request,notice,viewer,onReturn,canSend,library}){
   const player=document.querySelector('#player'),video=player.querySelector('video')
   const error=player.querySelector('#playerror'),next=player.querySelector('#next')
   let item,following,converted=false,offset=0,ready=false,startedAt=0
   let lastSave=0,revision=0,seekTimer,desired=null,pausedSeek=false
-  let saving=false,waiting=null
+  let saving=false,waiting=null,sent=false
   let tracks,probing=false,session=0,forceCompatible=false
   let audio='auto',subtitle='off',quality='auto',resolution='auto'
   let slowTimer,networkTimer,lastAdapt=0
@@ -33,7 +33,7 @@ window.SxWatch={
   }
   function persist(ended=false){
    const duration=length()
-   if(!item||!ready||!positive(duration)||duration>604800||error.hidden===false)return
+   if(sent||!item||!ready||!positive(duration)||duration>604800||error.hidden===false)return
    const at=ended?duration:Math.max(0,Math.min(position(),duration))
    if(!ended&&at===0&&video.readyState===0)return
    lastSave=Date.now()
@@ -181,7 +181,7 @@ window.SxWatch={
    captions()
    video.playbackRate=rate
    if(reset){
-    controls.reset({title:x.series?x.series+' · '+x.title:x.title,hasNext:!!following,autoNext:!!following,
+    controls.reset({videoId:x.id,title:x.series?x.series+' · '+x.title:x.title,hasNext:!!following,autoNext:!!following,
       nextTitle:following?.title,introEnd:x.introEnd,privateMedia:true,canSend:!!canSend?.(),media:media(),
       thumbnail:x.compat?second=>address('thumb/'+x.id+'/'+second):null,
       canCompat:!!x.compat,compatible:converted,duration:x.sourceDuration||x.duration||0,offset})
@@ -222,17 +222,17 @@ window.SxWatch={
    controls.sync({offset:desired-video.currentTime,duration:total})
    seekTimer=setTimeout(()=>{if(item&&desired!==null)source(desired,!pausedSeek,false)},220)
   }
-  function play(x,nextItem=null,fromStart=false){
+  function play(x,nextItem=null,fromStart=false,initialAt=x?.at){
    if(!x)return
    if(item)persist()
    clearTimeout(seekTimer)
    clearTimeout(networkTimer)
-   item=x;following=nextItem;session++
+   item=x;following=nextItem;session++;sent=false
    tracks=null;probing=!!x.compat;forceCompatible=false;lastAdapt=0
    audio='auto';subtitle=x.sub?'external':'off';quality='auto'
    const initial=format()
    converted=initial.convert;resolution=initial.height
-   source(fromStart?0:x.at,true,true)
+   source(fromStart?0:initialAt,true,true)
   }
   function changeMode(retry=false){
    if(!item?.compat)return
@@ -243,16 +243,81 @@ window.SxWatch={
    audio='auto';resolution=converted?format().height:'auto'
    source(at,resume,false)
   }
-  async function sendToProfile(code){
-   if(!item||!canSend?.())throw Error('Este perfil no permite enviar videos a la TV.')
-   const ticket=session
-   await request('family',{action:'cast',code,id:item.id,at:Math.max(0,Math.floor(position()))})
-   if(ticket!==session||!player.open)return
+  // El reloj enviado al mando es el de la película original, no el del fragmento convertido.
+  function screenState(){
+   if(!item||!player.open||!error.hidden)return null
+   const m=media()
+   const compact=list=>list.slice(0,16).map(t=>({id:t.id,label:String(t.label||'').slice(0,44),disabled:!!t.disabled}))
+   return {id:item.id,at:Math.max(0,Math.min(604800,position()||0)),duration:Math.min(604800,length()),
+    paused:video.paused,playing:ready&&!video.paused&&!video.ended&&video.readyState>=2,
+    volume:video.volume,muted:video.muted,hasNext:!!following,
+    media:{...m,audio:compact(m.audio),subtitles:compact(m.subtitles)}}
+  }
+  async function applyRemote(cmd,valid){
+   const {op,value}=cmd
+   if(op==='load'){
+    const x=await library.resolve(cmd.id)
+    if(valid())play(x,library.next(x),false,cmd.at)
+    return
+   }
+   if(!item||!player.open)return
+   if(op==='play'){
+    if(desired!==null)pausedSeek=false
+    else await video.play().catch(()=>notice('Pulsa Reproducir en la TV para permitir el video.'))
+   }else if(op==='pause'){
+    if(desired!==null)pausedSeek=true
+    video.pause()
+   }else if(op==='seek')seek(value)
+   else if(op==='volume'){video.volume=value;video.muted=value===0}
+   else if(op==='mute')video.muted=value
+   else if(op==='next'&&following)onReturn(following)
+   else if(op==='stop')player.close()
+   else if(['subtitle','audio','quality'].includes(op))choose(op,value)
+  }
+  function pauseHere(id){
+   if(!item||item.id!==id||!player.open)return
+   sent=true
    if(desired!==null)pausedSeek=true
    video.pause()
   }
+  function openRemote(){
+   if(!tv?.linked())return
+   if(!player.open){
+    error.hidden=next.hidden=true
+    controls.reset({title:'Control de TV',remoteOnly:true,privateMedia:true,canSend:true})
+    player.showModal()
+   }
+   controls.openTV()
+  }
+  function remoteArt(movie){
+   if(!player.open||item||!movie)return
+   const art=address((movie.frame||movie.cover?'backdrop/':'poster/')+movie.id)
+   if(video.getAttribute('poster')!==art)video.setAttribute('poster',art)
+  }
+  const tv=library&&window.SxTV?.create({request,viewer,canSend,notice,library:{...library,art:remoteArt},openRemote,
+   report:screenState,apply:applyRemote,pauseHere})
+  async function sendToProfile(code){
+   if(!item||!canSend?.())throw Error('Este perfil no permite enviar videos a la TV.')
+   const ticket=session
+   const id=item.id,at=Math.max(0,Math.min(604799,Math.floor(position())))
+   if(tv)return tv.send(code,id,at)
+   await request('family',{action:'cast',code,id,at})
+   if(ticket===session)pauseHere(id)
+  }
+  async function receive({id,at,link}){
+   const x=id?await library.resolve(id):null
+   return ()=>{
+    if(x)play(x,library.next(x),false,at)
+    tv?.accept(link)
+   }
+  }
+  function select(x,following,fromStart){
+   if(!tv?.linked())return play(x,following,fromStart)
+   const at=fromStart?0:Math.max(0,Math.min(604799,Math.floor(x.at||0)))
+   tv.load(x.id,at).then(openRemote).catch(e=>notice(e.message))
+  }
   const controls=window.SxPlayer.create({
-   player,video,onSeek:seek,onClose:()=>player.close(),onCompat:changeMode,onSelect:choose,onSend:sendToProfile,
+   player,video,tv,onSeek:seek,onClose:()=>player.close(),onCompat:changeMode,onSelect:choose,onSend:sendToProfile,
    onNext:()=>{if(following)onReturn(following)}
   })
   video.addEventListener('loadedmetadata',()=>{
@@ -268,7 +333,7 @@ window.SxWatch={
   video.addEventListener('seeked',()=>{if(video.paused&&ready)persist()})
   video.addEventListener('pause',()=>{if(!video.ended&&video.readyState>0)persist()})
   video.addEventListener('ended',()=>{persist(true);controls.show()})
-  video.addEventListener('play',()=>{next.hidden=true})
+  video.addEventListener('play',()=>{sent=false;next.hidden=true})
   video.addEventListener('error',()=>{
    if(!item||!video.error)return
    if(item.compat&&!converted){changeMode(true);return}
@@ -283,12 +348,13 @@ window.SxWatch={
    ready=false
    video.pause()
    video.removeAttribute('src')
+   video.removeAttribute('poster')
    video.replaceChildren()
    video.load()
    onReturn()
   })
   window.addEventListener('pagehide',()=>persist())
   document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()})
-  return {play,active:()=>!!item}
+  return {play:select,receive,tv,active:()=>!!item}
  }
 }
