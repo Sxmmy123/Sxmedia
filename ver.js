@@ -53,12 +53,19 @@ window.SxWatch={
   }
   const available=()=>heights.filter(h=>!tracks?.qualities||tracks.qualities.includes(h))
   const chosenSubtitle=()=>tracks?.subtitles.find(t=>String(t.index)===subtitle&&t.supported)
+  const fileAudio=()=>tracks?.audio.find(t=>t.default)?.index??tracks?.audio[0]?.index
+  const autoAudio=()=>tracks?.preferredAudio??fileAudio()
+  const currentAudio=()=>audio!=='auto'?audio:String((quality==='original'?fileAudio():autoAudio())??'auto')
+  // Algunos navegadores reproducen la primera pista del MP4 aunque otra esté
+  // marcada por defecto. En caso de discrepancia, el servidor elige la pista.
+  const needsAudioConversion=()=>tracks?.preferredAudio!=null&&
+   (tracks.preferredAudio!==fileAudio()||tracks.preferredAudio!==tracks.audio[0].index)
   function media(){
    const subtitles=item.sub?[{id:'external',label:'Español · externo'}]:[]
    for(const t of tracks?.subtitles||[])subtitles.push({id:String(t.index),label:t.label,disabled:!t.supported})
    return {
     pending:probing,audio:(tracks?.audio||[]).map(t=>({id:String(t.index),label:t.label,default:t.default})),
-    subtitles,qualities:item.compat?available():[],audioIndex:audio,subtitleIndex:subtitle,quality,
+    subtitles,qualities:item.compat?available():[],audioIndex:currentAudio(),subtitleIndex:subtitle,quality,
     resolution:converted&&resolution!=='auto'?resolution:0
    }
   }
@@ -90,7 +97,7 @@ window.SxWatch={
    if(!item.compat||quality==='original')return {convert:false,height:'auto'}
    const ceiling=quality==='auto'?limit:+quality
    const height=available().filter(h=>h<=ceiling).pop()
-   const convert=forceCompatible||audio!=='auto'||!!height||['MKV','AVI'].includes(item.ext)
+   const convert=forceCompatible||audio!=='auto'||needsAudioConversion()||!!height||['MKV','AVI'].includes(item.ext)
    return {convert,height:height?String(height):'auto'}
   }
   function updateSource(limit){
@@ -110,8 +117,8 @@ window.SxWatch={
    if(!item.compat)return
    if(type==='audio'){
     if(id!=='auto'&&!tracks?.audio.some(t=>String(t.index)===id))return
-    if(audio===id)return
-    audio=id
+    if(id===currentAudio()||id==='auto'&&audio==='auto'&&quality!=='original')return
+    audio=id===String(autoAudio())?'auto':id
     if(quality==='original')quality='auto'
    }else if(type==='quality'){
     if(!['auto','original',...available().map(String)].includes(id))return
@@ -162,6 +169,7 @@ window.SxWatch={
     if(ticket!==session)return
     const valid=t=>Number.isInteger(t.index)&&t.index>=0&&t.index<64
     tracks={...data,audio:(data.audio||[]).filter(valid),subtitles:(data.subtitles||[]).filter(valid)}
+    if(!tracks.audio.some(t=>t.index===tracks.preferredAudio))tracks.preferredAudio=null
     if(positive(data.duration))x.sourceDuration=data.duration
     if(!x.introEnd&&positive(data.introEnd)&&data.introEnd<x.sourceDuration){
      x.introEnd=data.introEnd
@@ -178,6 +186,12 @@ window.SxWatch={
    }
    if(ticket!==session)return
    probing=false
+   // Una conversión en curso ya usa la pista preferida. Solo sustituimos
+   // el original si hace falta y el usuario no ha elegido otro modo.
+   if(!converted&&quality!=='original'&&audio==='auto'&&needsAudioConversion()){
+    updateSource()
+    return
+   }
    if(converted&&!length())notice('No se pudo leer la duración. Puedes avanzar con los botones de 10 segundos.')
    controls.sync({duration:length(),media:media()})
   }

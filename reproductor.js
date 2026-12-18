@@ -410,10 +410,8 @@ window.SxPlayer=(()=>{
    if(audio.length){
     const column=document.createElement('div')
     heading(column,'Audio')
-    const standard=audio.find(t=>t.default)||audio[0]
     for(const track of audio){
-     const id=track===standard?'auto':track.id
-     choice(column,'audio',id,track.label||'Pista '+(+track.id+1),audioIndex)
+     choice(column,'audio',track.id,track.label||'Pista '+(+track.id+1),audioIndex)
     }
     menu.append(column)
    }
