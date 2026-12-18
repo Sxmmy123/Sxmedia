@@ -10,8 +10,8 @@ window.SxWatch={
   let saving=false,waiting=null,sent=false
   let tracks,probing=false,session=0,forceCompatible=false
   let audio='auto',subtitle='off',quality='auto',resolution='auto'
-  let slowTimer,networkTimer,lastAdapt=0
-  let stream=null,nativeOnly=false
+  let slowTimer,networkTimer,lastAdapt=0,lastWait=0
+  let stream=null,nativeOnly=false,wantsPlay=false
   const connection=window.navigator?.connection
   const heights=[480,720,1080]
   // El receptor de TV no tiene la sesión del navegador ni el canal cifrado.
@@ -159,7 +159,10 @@ window.SxWatch={
   })
   video.addEventListener('waiting',()=>{
    clearTimeout(slowTimer)
-   if(quality==='auto'&&ready&&!video.seeking)slowTimer=setTimeout(()=>adapt(true),5000)
+   if(quality!=='auto'||!ready||video.paused||video.seeking||desired!==null)return
+   const now=Date.now(),repeated=lastWait&&now-lastWait<15000
+   lastWait=now
+   slowTimer=setTimeout(()=>adapt(true),repeated?1000:2500)
   })
   video.addEventListener('playing',()=>clearTimeout(slowTimer))
   async function probe(x,ticket){
@@ -202,6 +205,7 @@ window.SxWatch={
    clearTimeout(seekTimer)
    clearTimeout(slowTimer)
    ready=false
+   wantsPlay=resume
    desired=null
    lastSave=Date.now()
    startedAt=Math.max(0,Math.min(604799,at||0))
@@ -209,7 +213,10 @@ window.SxWatch={
    offset=converted?startedAt:0
    const rate=video.playbackRate
    error.hidden=next.hidden=true
-   const suffix=resolution==='auto'&&audio==='auto'?(offset?'/'+offset:''):'/'+offset+'/'+resolution+'/'+audio
+   // Si el dispositivo rechazó el MKV reempaquetado, una altura explícita
+   // obliga al servidor a recodificarlo incluso al volver al segundo cero.
+   const height=nativeOnly&&x.ext==='MKV'&&resolution==='auto'&&!offset?'1080':resolution
+   const suffix=height==='auto'&&audio==='auto'?(offset?'/'+offset:''):'/'+offset+'/'+height+'/'+audio
    const url=address(converted?'compatible/'+x.id+suffix:'video/'+x.id)
    video.preload=connection?.saveData?'metadata':'auto'
    if(converted&&!nativeOnly){
@@ -234,9 +241,9 @@ window.SxWatch={
    if(reset)probe(x,session)
   }
   function retryNative(){
-   if(!item||!stream)return
+   if(!item||nativeOnly)return
    nativeOnly=true
-   const at=position(),resume=desired!==null?!pausedSeek:!video.paused
+   const at=position(),resume=desired!==null?!pausedSeek:wantsPlay
    source(at,resume,false)
   }
   function loaded(local,margin=0){
@@ -282,7 +289,7 @@ window.SxWatch={
    clearTimeout(seekTimer)
    clearTimeout(networkTimer)
    item=x;following=nextItem;session++;sent=false;nativeOnly=false
-   tracks=null;probing=!!x.compat;forceCompatible=false;lastAdapt=0
+   tracks=null;probing=!!x.compat;forceCompatible=false;lastAdapt=lastWait=0
    audio='auto';subtitle=x.sub?'external':'off';quality='auto'
    const initial=format()
    converted=initial.convert;resolution=initial.height
@@ -386,14 +393,15 @@ window.SxWatch={
   video.addEventListener('timeupdate',()=>{if(!video.paused&&Date.now()-lastSave>5000)persist()})
   video.addEventListener('seeked',()=>{if(video.paused&&ready)persist()})
   video.addEventListener('pause',()=>{
+   if(!video.error)wantsPlay=false
    if(desired!==null&&!video.ended)pausedSeek=true
    if(!video.ended&&video.readyState>0)persist()
   })
   video.addEventListener('ended',()=>{persist(true);controls.show()})
-  video.addEventListener('play',()=>{if(desired!==null)pausedSeek=false;sent=false;next.hidden=true})
+  video.addEventListener('play',()=>{wantsPlay=true;if(desired!==null)pausedSeek=false;sent=false;next.hidden=true})
   video.addEventListener('error',()=>{
    if(!item||!video.error)return
-   if(stream){retryNative();return}
+   if(stream||converted&&!nativeOnly&&item.ext==='MKV'&&!offset&&resolution==='auto'){retryNative();return}
    if(item.compat&&!converted){changeMode(true);return}
    error.hidden=false
    controls.show()

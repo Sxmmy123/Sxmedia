@@ -7,6 +7,7 @@ window.SxCarga=(()=>{
   if(red?.saveData||['slow-2g','2g'].includes(red?.effectiveType))return 12
   if(red?.effectiveType==='3g'||navigator.deviceMemory<=2)return 22
   if(navigator.deviceMemory<=4||navigator.userAgentData?.mobile)return 36
+  if(navigator.deviceMemory>=8&&red?.downlink>=8)return 90
   return 60
  }
  // Lee solo las cabeceras de ftyp y moov. Los perfiles de H.264 varían con
@@ -63,7 +64,7 @@ window.SxCarga=(()=>{
   // No leer otra porción durante una pausa larga o con la reserva llena.
   // Despertar al instante si se salta dentro del fragmento ya disponible.
   function resume(){wake?.()}
-  for(const event of ['play','seeking','ratechange'])video.addEventListener(event,resume,{signal})
+  for(const event of ['play','seeking','ratechange','pause'])video.addEventListener(event,resume,{signal})
   function wait(){
    return new Promise(resolve=>{
     wake=()=>{clearTimeout(timer);wake=null;resolve()}
@@ -107,7 +108,13 @@ window.SxCarga=(()=>{
    const blocks=[]
    while(!signal.aborted){
     const t=video.currentTime,ranges=buffer.buffered
-    const ahead=ranges.length?ranges.end(ranges.length-1)-t:0
+    // Un intervalo posterior a un hueco no ayuda a reproducir el actual,
+    // aunque sí ocupa memoria y cuenta para el máximo de la reserva.
+    const span=ranges.length?ranges.end(ranges.length-1)-t:0
+    let ahead=0
+    for(let i=0;i<ranges.length;i++){
+     if(ranges.start(i)<=t+.1&&ranges.end(i)>t){ahead=ranges.end(i)-t;break}
+    }
     const limit=limite(navigator.connection,navigator)
     const keep=Math.min(limit,24)
     if(t-trimAt>keep+8){
@@ -118,9 +125,9 @@ window.SxCarga=(()=>{
     // El máximo de bytes es complementario al de tiempo para videos de
     // tasa alta. Al menos un fragmento debe completarse para poder pausar.
     while(blocks.length&&blocks[0].until<t){bytes-=blocks.shift().size}
-    const cap=limit<=22?12:32
-    const goal=video.paused?Math.min(15,limit):limit
-    if(ahead>=goal||ahead>=8&&bytes>=cap*MiB){
+    const cap=limit<=22?12:limit>60?48:32
+    const goal=video.paused?6:limit
+    if(ahead>=goal||span>=limit||span>=8&&bytes>=cap*MiB){
      await wait()
      continue
     }
