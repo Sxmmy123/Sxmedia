@@ -56,7 +56,17 @@ nav button[aria-current=page]::after{width:20px;background:var(--accent);border-
 .sx-copy{width:min(55vw,940px);animation:sx-reveal .46s ease-out}
 @keyframes sx-reveal{from{opacity:.3;transform:translateY(6px)}}
 .sx-kicker{display:flex;align-items:center;gap:10px;font-size:clamp(11px,.85vw,16px);font-weight:700;letter-spacing:.24em;text-transform:uppercase;text-shadow:0 1px 6px #0008}
-.sx-kicker i{width:4px;height:1.25em;background:var(--accent)}
+.sx-kind{
+ display:inline-flex;align-items:center;gap:.4em;flex:none;padding:.44em .66em;
+ background:#c41330;color:white;border-radius:4px;font:800 12px/1 "Segoe UI",Arial,sans-serif;
+ letter-spacing:.065em;text-transform:uppercase;white-space:nowrap;text-shadow:none;
+ box-shadow:0 1px 5px #0007,inset 0 0 0 1px #ffffff26;pointer-events:none
+}
+.sx-kind-serie{background:#125aaa}
+.sx-kind-corto{background:#41485a}
+.sx-kind svg{width:1.3em;height:1.3em;flex:none}
+.sx-kicker .sx-kind{font-size:clamp(12px,1vw,18px)}
+.sx-detail-title .sx-kind{margin-bottom:10px}
 .sx-copy h1{
  font-family:Impact,"Arial Narrow","Segoe UI",sans-serif;letter-spacing:.005em;font-size:clamp(60px,7vw,148px);
  font-weight:800;font-synthesis:none;line-height:1.04;text-transform:uppercase;overflow-wrap:anywhere;text-wrap:balance;
@@ -133,7 +143,24 @@ nav button[aria-current=page]::after{width:20px;background:var(--accent);border-
 .sx-details{position:absolute;right:4%;bottom:6.8%;width:clamp(28px,2.45vw,38px);height:clamp(28px,2.45vw,38px);border-radius:50%;color:#fff;border:1px solid #fffa;background:#06060970}
 .sx-details:hover{border-color:#cfcfd0;color:white;background:#222}
 .sx-details svg{width:18px}
-.sx-tag{position:absolute;left:5%;top:8%;z-index:2;background:#080808c9;color:white;padding:3px 6px;border-radius:3px;font-size:12px;font-weight:500}
+.sx-badges{
+ position:absolute;inset:7% 4.5% auto;z-index:3;pointer-events:none;
+ display:flex;align-items:flex-start;justify-content:space-between;gap:4px
+}
+.sx-badges .sx-kind{font-size:11px;font-size:clamp(10px,5.5cqw,14px)}
+.sx-tag{background:#08080ae6;color:white;padding:4px 6px;border-radius:4px;font-size:12px;font-weight:600;line-height:1.2;text-align:right}
+@container (max-width:265px){
+ .sx-row:not(.sx-vertical) .sx-remaining{display:none}
+ .sx-row:not(.sx-vertical) .sx-tag:has(.sx-remaining)::before{content:"−"}
+ .sx-tag{font-size:11px}
+}
+@container (max-width:175px){
+ .sx-badges .sx-kind{letter-spacing:.04em;padding:.42em .5em}
+ .sx-row:not(.sx-vertical) .sx-tag{font-size:10px;padding:4px}
+}
+@container (max-width:155px){
+ .sx-row:not(.sx-vertical) .sx-kind svg{display:none}
+}
 .sx-hover{position:absolute;inset:0;z-index:2;background:#0002;opacity:0;display:grid;place-items:center;transition:opacity .2s;padding-bottom:10%}
 .sx-hover svg{width:clamp(32px,14cqw,50px);height:clamp(32px,14cqw,50px);padding:8px;background:#fff;border-radius:50%;color:#111}
 .sx-progress{overflow:hidden;height:4px;background:#ffffff59;display:block}
@@ -153,6 +180,7 @@ nav button[aria-current=page]::after{width:20px;background:var(--accent);border-
 }
 @keyframes sx-expand{from{opacity:.55;transform:scale(.76)}to{opacity:1;transform:scale(1)}}
 .sx-peek-art{position:relative;isolation:isolate;overflow:hidden;display:block;width:100%;aspect-ratio:16/9;border-radius:0;background:#101012}
+.sx-peek-art .sx-kind{position:absolute;top:12px;left:12px;z-index:2}
 .sx-peek-art:is(:active,:focus-visible){transform:none;outline-offset:-3px}
 .sx-peek-art img,.sx-preview{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .28s ease}
 .sx-peek-art img.sx-peek-still{opacity:1;object-position:50% 35%}
@@ -188,7 +216,8 @@ nav button[aria-current=page]::after{width:20px;background:var(--accent);border-
 .sx-vertical .sx-thumb{aspect-ratio:2/3}
 .sx-vertical .sx-thumb:after{background:linear-gradient(0deg,#0002,transparent 20%)}
 .sx-vertical .sx-hover{padding-bottom:0}
-.sx-vertical .sx-tag{top:4%;left:6%}
+.sx-vertical .sx-badges{inset:3.5% 5% 5%;flex-direction:column}
+.sx-vertical .sx-tag{text-align:left}
 .sx-vertical{--detail-size:clamp(30px,1.8vw,36px)}
 .sx-vertical .sx-details{right:0;bottom:0;width:var(--detail-size);height:var(--detail-size);color:#dedee3;border-color:#fff4}
 .sx-vertical .sx-details:hover{border-color:#fffa}

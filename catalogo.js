@@ -28,6 +28,14 @@ window.SxCatalog={
    return [[season,number].filter(Boolean).join(' '),extra].filter(Boolean).join(' · ')
   }
   const caption=x=>x.series?showTitle(x)+' · '+episodeTitle(x):titleOf(x)
+  const kindName=x=>x.kind==='serie'?'Serie':x.kind==='demo'?'Corto':'Película'
+  const filmIcon='<path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10 2 6l18-4 1 4zM7 5l3 3.3M13 3.6l3 3.3"/>'
+  const seriesIcon='<rect x="2" y="4" width="20" height="14" rx="2.5"/><path d="M8 21h8"/><path d="m10 8 5 3-5 3z" fill="currentColor" stroke="none"/>'
+  function kindBadge(x){
+   const type=x.kind==='serie'?'serie':x.kind==='demo'?'corto':'pelicula'
+   return '<span class="sx-kind sx-kind-'+type+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+
+    (type==='serie'?seriesIcon:filmIcon)+'</svg>'+kindName(x)+'</span>'
+  }
   const genres=x=>[...new Set((Array.isArray(x.genres)&&x.genres.length?x.genres:[x.genre])
    .filter(g=>typeof g==='string'&&g.trim()).map(g=>g.trim()))]
   const genreKey=g=>'genre-'+encodeURIComponent(normalize(g))
@@ -222,7 +230,7 @@ window.SxCatalog={
    const x=feature[slide],title=x.series?showTitle(x):titleOf(x)
    const dots=feature.map((m,i)=>'<button data-slide="'+i+'" aria-label="'+esc(caption(m))+'" aria-pressed="'+(slide===i)+'"></button>').join('')
    hero.innerHTML='<div class="sx-backdrop" style="'+tone(x)+'">'+image(x,true)+'</div>'+
-    '<div class="sx-copy"><div class="sx-kicker"><i></i>'+(x.kind==='serie'?'Serie destacada':x.kind==='demo'?'Corto destacado':'Película destacada')+'</div>'+
+    '<div class="sx-copy"><div class="sx-kicker">'+kindBadge(x)+(x.kind==='demo'?'Destacado':'Destacada')+'</div>'+
     '<h1 class="'+(title.length>34?'compact':title.length>16?'medium':'')+'">'+esc(title)+'</h1>'+metadata(x)+
     (x.description?'<p>'+esc(x.description)+'</p>':x.series?'<p>'+esc(pretty(x.title))+'</p>':'')+
     '<div class="sx-actions">'+startButton(x)+'<button class="secondary" aria-label="Más información" data-info="'+x.id+'">'+infoIcon+'Más información</button>'+save(x)+'</div></div>'+
@@ -307,11 +315,13 @@ window.SxCatalog={
    if(typeof group==='function')group=group(x)
    group=group&&!!x.series
    const title=group?showTitle(x):caption(x)
-   const label=group?seasonInfo(x):progress(x)?time(duration(x)-x.at)+' restantes':x.watched?'Vista':''
+   const remaining=!group&&progress(x)?time(duration(x)-x.at):''
+   const label=group?seasonInfo(x):remaining?remaining+' restantes':x.watched?'Vista':''
+   const status=remaining?esc(remaining)+'<span class="sx-remaining"> restantes</span>':esc(label)
    const brief=[score(x),year(x),duration(x)&&!group?time(duration(x)):''].filter(Boolean).slice(0,2).join('<i></i>')
-   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(title)+'" title="'+esc(title)+'">'+
+   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(title)+' · '+kindName(x)+(label?' · '+esc(label):'')+'" title="'+esc(title)+'">'+
     '<span class="sx-thumb" style="'+tone(x)+'">'+image(x,false,vertical)+
-    (label?'<span class="sx-tag">'+esc(label)+'</span>':'')+
+    '<span class="sx-badges">'+kindBadge(x)+(label?'<span class="sx-tag">'+status+'</span>':'')+'</span>'+
     '<span class="sx-hover">'+icon(group?'next':'play')+'</span>'+
     (vertical?'':'<b>'+esc(title)+'</b>')+(group?'':progressLine(x))+'</span>'+
     (vertical?'<span class="sx-card-copy"><strong>'+esc(title)+'</strong><small>'+brief+'</small></span>':'')+'</button>'+
@@ -358,8 +368,8 @@ window.SxCatalog={
     (films?row('films-'+x.id,'',part.list,false,true):
     '<div class="sx-grid sx-episodes">'+part.list.map(v=>{
      const info=[v.watched?'Visto':v.at?'En curso':'',duration(v)?time(duration(v)):''].filter(Boolean).join(' · ')
-     return '<article class="sx-card"><button class="sx-tile" data-play="'+v.id+'" aria-label="Reproducir '+esc(caption(v))+'">'+
-      '<span class="sx-thumb" style="'+tone(v)+'">'+image(v)+'<span class="sx-hover">'+icon('play')+'</span>'+progressLine(v)+'</span>'+
+     return '<article class="sx-card"><button class="sx-tile" data-play="'+v.id+'" aria-label="Reproducir '+esc(caption(v))+' · '+kindName(v)+'">'+
+      '<span class="sx-thumb" style="'+tone(v)+'">'+image(v)+'<span class="sx-badges">'+kindBadge(v)+'</span><span class="sx-hover">'+icon('play')+'</span>'+progressLine(v)+'</span>'+
       '<span class="sx-episode-copy">'+episodeCopy(v)+'<small>'+esc(info)+'</small></span></button>'+
       '<button class="sx-details" data-info="'+v.id+'" aria-label="Detalles de '+esc(caption(v))+'">'+icon('down')+'</button></article>'
     }).join('')+'</div>')+'</section>'
@@ -555,7 +565,7 @@ window.SxCatalog={
    panel.className='sx-peek'
    panel.setAttribute('aria-label',title)
    panel.innerHTML='<div class="sx-peek-inner">'+
-    '<button class="sx-tile sx-peek-art" data-'+action+'="'+x.id+'" aria-label="'+label+' · '+esc(title)+'"></button>'+
+    '<button class="sx-tile sx-peek-art" data-'+action+'="'+x.id+'" aria-label="'+label+' · '+esc(title)+' · '+kindName(x)+'">'+kindBadge(x)+'</button>'+
     '<button class="sx-peek-replay" hidden title="Repetir avance" aria-label="Repetir avance">'+icon('reload')+'</button>'+
     '<div class="sx-peek-copy"><strong>'+esc(title)+'</strong>'+
     '<div class="sx-meta">'+score(x)+info.map(s=>'<span>'+esc(s)+'</span>').join('')+'</div>'+
@@ -755,7 +765,7 @@ window.SxCatalog={
    modal.classList.add('sx-info')
    const scene=x.frame?'<button class="sx-scene-next" data-n="0">'+icon('next')+'<span>Ver escena</span></button>':''
    const poster=x.poster?'<div class="sx-detail-poster">'+image(x,false,true)+'</div>':''
-   showModal('<div class="sx-detail-art" style="'+tone(x)+'">'+image(x,true)+scene+'</div><div class="sx-detail-copy"><div class="sx-detail-title">'+poster+'<div><h2>'+esc(caption(x))+'</h2><div class="sx-data">'+metadata(x,true)+'</div></div></div>'+progressLine(x)+
+   showModal('<div class="sx-detail-art" style="'+tone(x)+'">'+image(x,true)+scene+'</div><div class="sx-detail-copy"><div class="sx-detail-title">'+poster+'<div>'+kindBadge(x)+'<h2>'+esc(caption(x))+'</h2><div class="sx-data">'+metadata(x,true)+'</div></div></div>'+progressLine(x)+
     '<div class="sx-actions">'+startButton(x)+save(x)+(x.at?'<button class="sx-restart" data-restart="'+x.id+'">'+icon('reload')+'Desde el inicio</button>':'')+'</div>'+
     (x.description?'<p>'+esc(x.description)+'</p>':'')+
     '<div class="sx-facts">'+[x.collection,x.ext,x.sub?'Subtítulos en español':''].filter(Boolean).map(esc).join(' · ')+trailer(x)+'</div>'+voteControls(x)+
