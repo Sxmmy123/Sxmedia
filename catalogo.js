@@ -3,6 +3,7 @@ window.SxCatalog={
  create({address,canPlay,play,request,session,notice,showModal,icon,esc}){
   const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s)
   const rows=$('#rows'),hero=$('#hero'),modal=$('#modal'),search=$('#searchbar'),query=$('#query')
+  const remote=window.SxRemote
   const titles={pelicula:'Películas',serie:'Series',lista:'Mi lista',recientes:'Recién añadidas',pendientes:'Por descubrir',continuar:'Seguir viendo'}
   const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
   function pretty(s){
@@ -142,6 +143,21 @@ window.SxCatalog={
     img.src=address(img.dataset.image)
    }
   }
+  function loadBackdrop(img){
+   if(!canPlay())return
+   img.onload=()=>{
+    img.classList.add('loaded')
+    const last=img.previousElementSibling
+    if(last?.classList.contains('sx-previous'))setTimeout(()=>last.remove(),450)
+   }
+   img.onerror=()=>{
+    const [next,...rest]=(img.dataset.alternative||'').split(' ')
+    if(!next){img.previousElementSibling?.remove();img.hidden=true;return}
+    img.dataset.alternative=rest.join(' ')
+    img.src=address(next)
+   }
+   img.src=address(img.dataset.image)
+  }
   function watch(){
    for(const img of waiting)if(!img.isConnected)waiting.delete(img)
    if('IntersectionObserver' in window){
@@ -157,20 +173,7 @@ window.SxCatalog={
    for(const img of all('img[data-image]:not([src])')){
     if(img.dataset.image.startsWith('backdrop/')){
      waiting.delete(img)
-     if(canPlay()){
-      img.onload=()=>{
-       img.classList.add('loaded')
-       const last=img.previousElementSibling
-       if(last?.classList.contains('sx-previous'))setTimeout(()=>last.remove(),450)
-      }
-      img.onerror=()=>{
-       const [next,...rest]=(img.dataset.alternative||'').split(' ')
-       if(!next){img.previousElementSibling?.remove();img.hidden=true;return}
-       img.dataset.alternative=rest.join(' ')
-       img.src=address(next)
-      }
-      img.src=address(img.dataset.image)
-     }
+     loadBackdrop(img)
     }else if(observer)observer.observe(img)
     else waiting.add(img)
    }
@@ -210,6 +213,7 @@ window.SxCatalog={
   }
   function rotation(){
    clearTimeout(rotateTimer)
+   if(remote)return
    if(feature.length<2||hero.hidden||!onScreen||paused||pointing||touch||preview||document.hidden||
     reduced.matches||navigator.connection?.saveData||modal.open||player.open||
     hero.contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return
@@ -222,10 +226,45 @@ window.SxCatalog={
    b.setAttribute('aria-label',paused?'Reanudar destacados':'Pausar destacados')
    b.innerHTML=paused?icon('play'):'<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="currentColor"><path d="M5 4h3v12H5zm7 0h3v12h-3z"/></svg>'
   }
+  // En TV el mando elige la portada destacada. Solo se descarga el fondo si el foco se detiene.
+  let artTimer
+  function spotlight(button){
+   if(hero.hidden||!button)return
+   const d=button.dataset,folder=d.saga?sagas.get(d.saga):folders.get(d.page)
+   const x=byId.get(d.play||d.series)||folder?.all.find(hasArt)||folder?.all[0]
+   clearTimeout(artTimer)
+   const label=button.closest('.sx-row')?.querySelector('h2')?.textContent
+   const title=folder?.title||(x?(d.series?showTitle(x):caption(x)):label)
+   const action=folder?'Abrir':d.series?'Ver episodios':x?'Ver ficha':'Ver todo'
+   const tag=folder?(d.saga?'Colección':'Carpeta'):x?kindBadge(x):'Catálogo'
+   const facts=folder?[plural(folder.all.length,d.saga?'película':'video')]:x?
+    [year(x),d.series?seasonInfo(x):duration(x)?time(duration(x)):'',...genres(x).slice(0,2)]:[]
+   const info=folder?folder.all.slice(0,5).map(caption).join(' · '):x?.description
+   const more=!folder&&!d.series&&x?.at&&duration(x)>x.at?'Quedan '+time(duration(x)-x.at):''
+   const previous=hero.querySelector('.tv-still img.loaded:last-child')||hero.querySelector('.tv-still img.loaded')
+   hero.innerHTML='<div class="tv-still" style="'+(x?tone(x):'')+'"></div><div class="tv-copy">'+
+    '<div class="tv-facts">'+tag+(x&&!folder?score(x):'')+facts.filter(Boolean).map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>'+
+    '<h1>'+esc(title||'Sxmedia')+'</h1>'+(info?'<p>'+esc(info)+'</p>':'')+
+    '<div class="tv-key"><kbd>OK</kbd>'+action+'<span><kbd>Atrás</kbd> Menú</span>'+(more?'<span>'+esc(more)+'</span>':'')+'</div></div>'
+   if(!x||!hasArt(x))return
+   const still=hero.firstElementChild
+   if(previous){
+    still.append(previous)
+    const same=previous.dataset.image==='backdrop/'+x.id
+    previous.classList.toggle('sx-previous',!same)
+    if(same)return
+   }
+   artTimer=setTimeout(()=>{
+    if(!still.isConnected||hero.hidden)return
+    still.insertAdjacentHTML('beforeend',image(x,true))
+    loadBackdrop(still.lastElementChild)
+   },140)
+  }
   function featured(animate=false){
    clearTimeout(rotateTimer)
    hero.hidden=!feature.length||page!=='inicio'||!search.hidden
    if(hero.hidden){pointing=false;hero.innerHTML='';return}
+   if(remote)return
    const old=animate&&!reduced.matches?hero.querySelector('.sx-backdrop img.loaded:not(.sx-previous)'):null
    const x=feature[slide],title=x.series?showTitle(x):titleOf(x)
    const dots=feature.map((m,i)=>'<button data-slide="'+i+'" aria-label="'+esc(caption(m))+'" aria-pressed="'+(slide===i)+'"></button>').join('')
@@ -319,7 +358,7 @@ window.SxCatalog={
    const label=group?seasonInfo(x):remaining?remaining+' restantes':x.watched?'Vista':''
    const status=remaining?esc(remaining)+'<span class="sx-remaining"> restantes</span>':esc(label)
    const brief=[score(x),year(x),duration(x)&&!group?time(duration(x)):''].filter(Boolean).slice(0,2).join('<i></i>')
-   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group?'Abrir ':'Reproducir ')+esc(title)+' · '+kindName(x)+(label?' · '+esc(label):'')+'" title="'+esc(title)+'">'+
+   return '<article class="sx-card"><button class="sx-tile" data-'+(group?'series':'play')+'="'+x.id+'" aria-label="'+(group||remote?'Abrir ':'Reproducir ')+esc(title)+' · '+kindName(x)+(label?' · '+esc(label):'')+'" title="'+esc(title)+'">'+
     '<span class="sx-thumb" style="'+tone(x)+'">'+image(x,false,vertical)+
     '<span class="sx-badges">'+kindBadge(x)+(label?'<span class="sx-tag">'+status+'</span>':'')+'</span>'+
     '<span class="sx-hover">'+icon(group?'next':'play')+'</span>'+
@@ -359,11 +398,14 @@ window.SxCatalog={
    const label=plural(part.list.length,films?'película':'episodio')
    const watched=part.list.filter(v=>v.watched).length
    const lead=part.list.filter(v=>v.at>0).sort((a,b)=>(b.updated||0)-(a.updated||0))[0]
+   const tabs=remote?'<div class="tv-seasons" role="group" aria-label="Temporadas y secciones">'+parts.map(p=>
+    '<button data-part="'+esc(p.id)+'" aria-pressed="'+(p===part)+'">'+esc(p.title)+'</button>').join('')+'</div>':''
    return '<section class="sx-season-page" data-row="episodes-'+x.id+'">'+
+    (remote&&hasArt(x)?'<div class="tv-series-art">'+image(x,true)+'</div>':'')+
     '<div class="sx-toolbar"><button data-page="serie">'+icon('back')+'Series</button></div>'+
     '<div class="sx-season-head"><div><h2>'+esc(showTitle(x))+'</h2><span aria-live="polite">'+
     [label+(part.season?' en esta temporada':''),watched?plural(watched,films?'vista':'visto'):''].filter(Boolean).join(' · ')+
-    '</span></div>'+picker(x,'sx-season',part)+'</div>'+
+    '</span></div>'+(remote?'':picker(x,'sx-season',part))+'</div>'+tabs+
     (lead?'<button class="sx-season-resume" data-play="'+lead.id+'">'+icon('play')+'Continuar · '+esc(episodeTitle(lead,true))+'</button>':'')+
     (films?row('films-'+x.id,'',part.list,false,true):
     '<div class="sx-grid sx-episodes">'+part.list.map(v=>{
@@ -534,6 +576,15 @@ window.SxCatalog={
     rail.onscroll=()=>arrows(rail)
    }
    requestAnimationFrame(resize)
+   if(remote){
+    const state={page,order,genre,flatMovies,query:query.value,search:!search.hidden}
+    remote.view({state,active,home,keep,spotlight,restore:()=>{
+     page=state.page;order=state.order;genre=state.genre;flatMovies=state.flatMovies
+     query.value=state.query
+     search.hidden=!state.search
+     render(true)
+    }})
+   }
    watch()
   }
   // Solo un avance activo. Su vídeo es independiente y nunca guarda progreso.
@@ -600,6 +651,7 @@ window.SxCatalog={
    panel.onpointerleave=e=>{if(preview===job&&!card.contains(e.relatedTarget))stopPreview()}
   }
   function previewTile(e){
+   if(remote)return
    const tile=e.target.closest('.sx-tile')
    if(!tile||tile===preview?.tile||tile.contains(e.relatedTarget)||!canPlay()||document.hidden||modal.open||player.open||
       e.pointerType==='touch'||!hover.matches||reduced.matches||navigator.connection?.saveData)return
@@ -771,6 +823,7 @@ window.SxCatalog={
     '<div class="sx-facts">'+[x.collection,x.ext,x.sub?'Subtítulos en español':''].filter(Boolean).map(esc).join(' · ')+trailer(x)+'</div>'+voteControls(x)+
     (part?'<div class="sx-modal-list">'+episodePanel(openSeries,part)+'</div>':saga?'<button class="sx-see-saga" data-saga="'+esc(saga.key)+'">Ver colección · '+esc(saga.title)+icon('next')+'</button>':'')+'</div>')
    if(scene)modal.querySelector('.sx-scene-next').onclick=advanceScene
+   if(remote)modal.querySelector('.sx-actions .primary')?.focus({preventScroll:true})
    watch()
   }
   function go(where){
@@ -779,7 +832,7 @@ window.SxCatalog={
    genre=''
    page=where;query.value='';search.hidden=true
    render()
-   window.scrollTo({top:0})
+   if(!remote)window.scrollTo({top:0})
   }
   async function toggle(x){
    if(!x||x.saving)return
@@ -870,11 +923,13 @@ window.SxCatalog={
   $('#search').onclick=()=>{genre='';search.hidden=false;query.focus();render();window.scrollTo(0,0)}
   let searchFrame
   query.oninput=()=>{
+   if(remote){render();return}
    cancelAnimationFrame(searchFrame)
    searchFrame=requestAnimationFrame(()=>{if(!search.hidden)render()})
   }
   $('#closeQuery').onclick=()=>go(page)
   document.addEventListener('keydown',e=>{
+   if(e.defaultPrevented)return
    if(preview?.panel&&e.key==='Escape'){stopPreview();return}
    if(e.key==='Escape'&&!$('#player').open&&!modal.open&&!search.hidden)go(page)
   })
@@ -882,11 +937,21 @@ window.SxCatalog={
    const b=e.target.closest('button')
    if(!b)return
    const d=b.dataset
-   if(d.page)go(d.page)
+   if(d.page){
+    if(remote&&b.closest('.sx-toolbar')&&remote.up(d.page))return
+    go(d.page)
+   }
+   else if(remote&&d.part){
+    const x=byId.get(page.slice(9))
+    if(!x?.series)return
+    selected.set(showKey(x),d.part)
+    render()
+   }
    else if(d.slide!==undefined)select(+d.slide)
    else if(d.step)select(slide+Number(d.step))
    else if(d.rotate!==undefined){paused=!paused;rotationButton();rotation()}
    else if(d.vote!==undefined)rate(openInfo,Number(d.vote))
+   else if(remote&&d.play&&b.matches('.sx-tile')&&!b.closest('.sx-episodes'))details(byId.get(d.play))
    else if(d.play||d.restart){stopPreview();modal.close();play(byId.get(d.play||d.restart),!!d.restart)}
    else if(d.info)details(byId.get(d.info),!!b.closest('.sx-card,.sx-peek')?.querySelector('[data-series]'))
    else if(d.save)toggle(byId.get(d.save))
@@ -924,7 +989,10 @@ window.SxCatalog={
      if(feature.length===5)break
     }
     if(reset||slide>=feature.length)slide=0
-    if(reset){page='inicio';order='recent';genre='';search.hidden=true;query.value=''}
+    if(reset){
+     page='inicio';order='recent';genre='';search.hidden=true;query.value=''
+     if(remote){clearTimeout(artTimer);hero.replaceChildren();remote.reset()}
+    }
     render(!reset)
    },
    next(x){

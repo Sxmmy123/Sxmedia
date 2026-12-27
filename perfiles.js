@@ -247,6 +247,7 @@ window.SxFamily=(()=>{
   function devices(){
    render('Tus dispositivos','<p>Estos navegadores pueden volver a entrar sin escribir la contraseña.</p><div class="who-list">'+(model.devices.map((d,i)=>'<div><div><b>'+esc(d.label)+'</b><small>'+(d.used?'Último acceso · '+esc(new Date(d.used).toLocaleString('es-BO',{dateStyle:'medium',timeStyle:'short'})):'Vinculado')+'</small></div>'+(d.current?'<span>Este dispositivo</span>':'<button data-d="'+i+'">Desvincular</button>')+'</div>').join('')||'<p>No hay dispositivos recordados.</p>')+'</div><div class="who-controls"><button id="who-back">Volver</button></div>')
    $('#who-back').onclick=()=>chooser()
+   if(window.SxRemote)$('#who-back').focus({preventScroll:true})
    for(const b of panel.querySelectorAll('[data-d]'))b.onclick=()=>lock(async()=>{
     if(!confirm('¿Cerrar la sesión en ese navegador?'))return
     await call('forget',{key:model.devices[+b.dataset.d].key})

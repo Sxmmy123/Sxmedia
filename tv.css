@@ -19,9 +19,114 @@
 .tv-pair-icon svg{width:28px;height:28px}
 @media(max-width:1080px){#sx-tv-hub span{display:none}#sx-tv-hub{padding:0 4px;min-width:32px}}
 .sx-lounge .sx-pc,.sx-lounge .install{display:none!important}
-.sx-lounge .sx-card:focus-within{z-index:3}
-.sx-lounge :is(input,button,a,select):focus-visible{outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 6px #e7102b;border-radius:6px}
-.sx-lounge :is(.sx-tile,.sx-details,.sx-folder,button){scroll-margin:96px 6vw 48px}
-.sx-lounge #sx-tv-hub{background:#ffffff14;border-radius:7px}
-.sx-lounge #sx-tv-hub span{display:inline}
-@media(max-width:880px){.sx-lounge #sx-tv-hub span{display:none}}
+.sx-lounge :is(input,button,a,select,textarea):focus{outline:max(3px,.25vw) solid white;outline-offset:.24vw;box-shadow:0 0 0 .4vw #17171f;border-radius:.42vw}
+.sx-lounge :is(input,button,a,select,textarea){scroll-margin:5vh 2vw}
+.sx-lounge :is(.sx-actions .primary,.sx-season-resume):focus{box-shadow:0 0 0 .26vw #121215;outline-offset:.26vw}
+.sx-browsing{--bg:#0a0b0e;--gap:1.15vw;--pad:8.7vw;--radius:.52vw;--edge:3.7vw;background:var(--bg);overflow:hidden}
+.sx-browsing body{overflow:hidden}
+.sx-browsing :is(header,main footer,.sx-details,.sx-nav,.sx-hover),#sx-remote-nav{display:none}
+.sx-browsing main{height:100vh;display:flex;flex-direction:column;isolation:isolate}
+#sx-tv-logo{position:absolute;z-index:2;top:4.1vh;right:var(--edge);width:10.6vw;height:auto;pointer-events:none;filter:drop-shadow(0 2px 5px #0008)}
+.sx-browsing:not(.sx-tv-home) #sx-tv-logo{display:none}
+
+/* El ancho del menú crece sobre la imagen sin mover las portadas. */
+.sx-browsing #sx-remote-nav{
+ display:flex;position:fixed;inset:0 auto 0 0;z-index:5;padding-left:1.85vw;
+ flex-direction:column;justify-content:center;gap:1.05vh;width:7vw;
+ background:linear-gradient(90deg,#08090b,transparent)
+}
+#sx-remote-nav::before{content:"";position:absolute;inset:0 auto 0 0;width:50vw;z-index:-1;pointer-events:none;opacity:0;background:linear-gradient(90deg,#08090b 5%,#08090bfc 44%,#08090bd1 57%,transparent);transition:opacity .16s}
+.sx-browsing #sx-remote-nav.expanded{width:24vw}
+#sx-remote-nav.expanded::before{opacity:1}
+#sx-remote-nav button{position:relative;display:flex;align-items:center;justify-content:start;gap:1.2vw;height:7vh;width:4.05vw;flex:none;text-align:left;padding:0 1.06vw;font-size:1.42vw;font-weight:600;color:#b9bac1;border-radius:.58vw}
+#sx-remote-nav button[data-tv="#sx-tv-hub"]{margin-top:3vh}
+#sx-remote-nav button[aria-current=page]{color:white;background:#ffffff17}
+#sx-remote-nav button[aria-current=page]::before{content:"";height:52%;width:.24vw;position:absolute;left:-.54vw;top:24%;background:#f31e39;border-radius:.2vw}
+#sx-remote-nav svg{width:1.93vw;height:1.93vw;flex:none}
+#sx-remote-nav span{display:none;white-space:nowrap}
+#sx-remote-nav.expanded span{display:inline}
+#sx-remote-nav.expanded button{width:21.7vw}
+#sx-remote-nav button:focus{outline:none;box-shadow:none;background:#fff;color:#101115}
+
+/* El foco controla el título, la sinopsis y la fotografía. */
+.sx-tv-home #hero{display:flex;position:relative;overflow:visible;min-height:0;height:51vh;flex:none;align-items:center;padding:4vh 0 0 var(--pad);background:transparent;isolation:isolate}
+.sx-tv-home #hero::after{inset:0 0 -10vh;z-index:-1;background:linear-gradient(90deg,var(--bg) 27%,#0a0b0ec9 42%,#0a0b0e19 72%,transparent),linear-gradient(0deg,var(--bg) 2%,#0a0b0edb 12%,transparent 42%)}
+.tv-still{position:absolute;inset:0 0 -10vh 27%;z-index:-2;background:radial-gradient(ellipse at 65% 48%,hsl(var(--tone,220) 32% 27%),var(--bg))}
+.tv-still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;opacity:0;transition:opacity .21s ease-out}
+.tv-still img.loaded{opacity:1}
+.tv-still img.sx-previous{opacity:.58}
+.tv-copy{display:flex;flex-direction:column;gap:1.65vh;align-items:flex-start;width:49vw;text-shadow:0 2px 8px #000a}
+.tv-facts{display:flex;align-items:center;gap:1.12vw;font-size:1.27vw;line-height:1.2;font-weight:600;color:#f0f0f3;white-space:nowrap;max-width:100%;overflow:hidden}
+.tv-facts .sx-score{font-size:inherit;gap:.3vw}
+.tv-facts .sx-score svg{width:1.25vw;height:1.25vw}
+.tv-facts .sx-kind{font-size:.96vw;padding:.41em .72em;letter-spacing:.09em}
+.sx-tv-home #hero h1,.sx-tv-home #hero p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin:0;max-width:100%;text-wrap:pretty}
+.sx-tv-home #hero h1{font:800 min(4.45vw,7.8vh)/1.05 "Segoe UI",Arial,sans-serif;letter-spacing:-.038em;-webkit-line-clamp:2;padding-bottom:.25vh}
+.sx-tv-home #hero p{font-size:min(1.51vw,2.8vh);line-height:1.34;color:#e1e1e6;max-width:43vw;-webkit-line-clamp:3}
+.tv-key{display:inline-flex;align-items:center;gap:.67vw;font-size:1.25vw;font-weight:600;color:#fff;margin-top:.45vh}
+.tv-key kbd{font:750 .95vw/1.2 "Segoe UI",Arial,sans-serif;padding:.24vw .47vw;background:white;color:#101115;text-shadow:none;border-radius:.3vw}
+.tv-key span{display:inline-flex;align-items:center;gap:.65vw;margin-left:.95vw;font-weight:500;color:#d4d5da}
+.tv-key span kbd{color:#eee;background:#16171a99;box-shadow:inset 0 0 0 .11vw #d4d5da;font-weight:600}
+
+/* Carriles y cuadrículas TV. Los márgenes reservan el espacio del contorno. */
+.sx-browsing #rows,.sx-browsing #rows.below,.sx-browsing #searchbar:not([hidden])~#rows{margin:0;min-height:0;flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:auto;scrollbar-width:none;overflow-anchor:none;padding:5.8vh var(--edge) 10vh var(--pad)}
+.sx-browsing #rows::-webkit-scrollbar,.sx-browsing .sx-rail::-webkit-scrollbar{display:none}
+.sx-tv-home #rows.below{padding-top:0;padding-bottom:50vh}
+.sx-browsing .sx-row{margin:0 0 3.2vh;display:flow-root}
+.sx-browsing .sx-heading{margin:0 0 1.8vh;min-height:5.2vh;gap:1vw}
+.sx-browsing .sx-heading h2{font-size:1.98vw;line-height:1.2;letter-spacing:-.022em;font-weight:650}
+.sx-browsing .sx-heading .sx-all,.sx-browsing .sx-count,.tv-counter{font-size:1.16vw;font-weight:550;color:#c3c3cc;line-height:1.2}
+.tv-counter{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tv-counter:empty{display:none}
+.sx-browsing .sx-rail{
+ grid-auto-columns:20.6vw;scroll-snap-type:none;scroll-behavior:auto;scroll-padding:0;
+ margin:-1.05vw calc(-1 * var(--edge)) -1.05vw -1.15vw;padding:1.05vw var(--edge) 1.05vw 1.15vw;overflow-y:hidden;
+}
+.sx-browsing .sx-vertical .sx-rail{grid-auto-columns:min(11.5vw,20.2vh)}
+.sx-browsing .sx-rail .sx-all{margin:0;align-self:stretch;display:flex;justify-content:center;background:#1c1e23;color:#eee;font-size:1.28vw;border-radius:var(--radius)}
+.sx-browsing .sx-grid{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:3.7vh}
+.sx-browsing .sx-vertical .sx-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sx-browsing .sx-folders{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:2vh}
+.sx-browsing .sx-card,.sx-browsing .sx-folder{transition:transform .14s ease-out;transform:none}
+.sx-browsing .sx-card:focus-within,.sx-browsing .sx-folder:focus{z-index:2;transform:scale(1.035)}
+.sx-browsing .sx-card:hover .sx-thumb img{transform:none}
+.sx-browsing .sx-card .sx-tile:focus,.sx-browsing .sx-folder:focus{outline:max(3px,.295vw) solid white;outline-offset:.18vw;box-shadow:0 0 0 .35vw #08090c}
+.sx-browsing .sx-card-copy{padding:.4vw .3vw}
+.sx-browsing .sx-card-copy strong{font-size:1.23vw;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.sx-browsing .sx-card-copy small,.sx-tv-home .sx-card-copy,.sx-tv-home .sx-badges{display:none}
+.sx-browsing .sx-badges .sx-kind,.sx-browsing .sx-tag{font-size:.88vw}
+.sx-tv-home .sx-vertical .sx-tile:not(:has(img.loaded)) .sx-card-copy{display:block;position:absolute;inset:auto 5% 8%;z-index:3}
+.sx-tv-home .sx-vertical .sx-card-copy strong{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;text-shadow:0 1px 5px #000}
+.sx-browsing .sx-tile b{font-size:1.43vw;right:5.5%}
+.sx-browsing .sx-thumb .sx-progress{height:.38vw}
+.sx-browsing .sx-season-head h2{font-size:3.15vw}
+.sx-browsing .sx-season-page{isolation:isolate}
+.tv-series-art{position:absolute;z-index:-1;inset:0 0 auto auto;width:68vw;height:48vh;overflow:hidden;pointer-events:none}
+.tv-series-art img{width:100%;height:100%;object-fit:cover;object-position:center 32%}
+.tv-series-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--bg),#0a0b0e70 60%,#0a0b0e28),linear-gradient(0deg,var(--bg),transparent 85%)}
+.tv-seasons{display:flex;gap:1vw;margin:-1.5vh -.85vw 1.8vh;padding:1.4vh .85vw;overflow-x:auto;scrollbar-width:none}
+.tv-seasons::-webkit-scrollbar{display:none}
+.tv-seasons button{flex:none;padding:.7vw 1.25vw;border-radius:.4vw;background:#282930e8;color:#eee;font-size:1.32vw;font-weight:600}
+.tv-seasons button[aria-pressed=true]{background:white;color:#0c0d10}
+.sx-browsing .sx-episodes{grid-template-columns:repeat(3,minmax(0,1fr));gap:3vh 1.65vw}
+.sx-browsing .sx-season-head span,.sx-browsing .sx-episode-copy small{font-size:1.18vw}
+.sx-browsing .sx-episode-copy{padding:.7vw .55vw}
+.sx-browsing .sx-episode-name,.sx-browsing .sx-episode-name strong,.sx-browsing .sx-season-resume{font-size:1.34vw}
+.sx-browsing #searchbar{padding:5vh var(--edge) 0 var(--pad);margin:0;max-width:none}
+.sx-browsing #searchbar input{font-size:1.65vw;padding:1.2vh 1vw}
+.sx-browsing .sx-toolbar{margin-bottom:3.4vh}
+.sx-browsing .sx-toolbar button,.sx-browsing .sx-toolbar select,.sx-browsing .sx-season{font-size:1.3vw;min-height:5.6vh}
+.sx-browsing .sx-toolbar button:focus,.sx-browsing .sx-season:focus,.sx-browsing .sx-toolbar select:focus{background:white;color:#101116}
+.sx-browsing select option{background:#17181e;color:white}
+.sx-browsing #modal.sx-info{width:67vw;max-height:90vh;scrollbar-width:none}
+.sx-browsing .sx-detail-art{aspect-ratio:2.92}
+.sx-browsing .sx-detail-poster{width:8vw}
+.sx-browsing #modal .sx-detail-copy h2{font-size:2.65vw;margin:.6vh 0 1.5vh}
+.sx-browsing #modal .sx-detail-copy p{font-size:1.38vw;line-height:1.4}
+.sx-browsing .sx-detail-copy :is(.sx-data,.sx-meta,.sx-genres,.sx-facts,.sx-restart){font-size:1.1vw}
+.sx-browsing #modal button:focus{scroll-margin:9vh 1vw}
+/* En TV el mando ya tiene teclas de volumen. Las flechas pasan de Silenciar a los demás controles. */
+.sx-lounge .sx-screen input.sx-volume{display:none}
+@media(prefers-reduced-motion:reduce){
+ .sx-browsing :is(.sx-card,.sx-folder,.tv-still img),#sx-remote-nav::before{transition:none}
+}

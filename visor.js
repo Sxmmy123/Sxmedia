@@ -313,7 +313,8 @@ async function signOut(){
   }catch{}
  }
  await cleared
- location.replace('./')
+ if(window.SxTV?.lounge)location.reload()
+ else location.replace('./')
 }
 async function enter(e){
  e.preventDefault()

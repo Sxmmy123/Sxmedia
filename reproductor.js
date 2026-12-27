@@ -1063,6 +1063,7 @@ window.SxPlayer=(()=>{
    else if(!countdown.hidden){e.preventDefault();stopNext(true)}
    else if(fullscreen()===screen){e.preventDefault();toggleFull()}
   })
+  let tvControl
   function navigateTv(e,key){
    const active=root.activeElement
    const horizontal=key==='arrowleft'||key==='arrowright'
@@ -1077,7 +1078,25 @@ window.SxPlayer=(()=>{
     focus?.focus()
     return true
    }
-   if(horizontal&&active===position)return false
+   // La barra ocupa todo el ancho. Solo se llega a ella subiendo desde los botones.
+   if(!panel&&error.hidden&&!options.remoteOnly){
+    if(active===position){
+     if(horizontal)skip(dir*10)
+     else (dir<0?back:targets.includes(tvControl)?tvControl:buttons.play).focus()
+     return true
+    }
+    if(active.closest('.sx-player-row')){
+     tvControl=active
+     if(horizontal){
+      const row=targets.filter(el=>el.matches('button')&&el.closest('.sx-player-row'))
+       .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)
+      row[row.indexOf(active)+dir]?.focus()
+     }else if(dir<0){
+      (targets.includes(position)?position:back).focus()
+     }else screen.focus({preventScroll:true})
+     return true
+    }
+   }
    if(active.matches('select')||horizontal&&active.matches('input'))return false
    // El mando recorre la geometría real, incluidos los menús de varias columnas.
    const center=el=>{
@@ -1151,7 +1170,7 @@ window.SxPlayer=(()=>{
    const action=shortcuts[key]
    if(!action)return
    e.preventDefault()
-   if(e.repeat&&!key.startsWith('arrow')&&!['j','l'].includes(key))return
+   if(e.repeat&&!key.startsWith('arrow')&&!['j','l','mediafastforward','mediarewind'].includes(key))return
    action();show()
   })
   for(const event of ['fullscreenchange','webkitfullscreenchange'])on(root,event,syncScreen)
@@ -1191,6 +1210,7 @@ window.SxPlayer=(()=>{
   }
   function reset(config){
    clear()
+   tvControl=null
    options={...config}
    screen.classList.toggle('sx-remote-only',!!options.remoteOnly)
    castButton()
