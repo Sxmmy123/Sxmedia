@@ -219,7 +219,7 @@ async function restoreSession(){
   channel=current
   attachPlayer(channel)
   await showAccount(user)
-  await familyControls.first()
+  if(!tvUpdates?.restore(session.profile))await familyControls.first()
  }catch(e){
   channel=attachedWorker=null
   if(e.revoked){
@@ -285,15 +285,17 @@ async function send(active,path,body){
  }
  return data
 }
+let requestsInFlight=0
 async function request(path,body){
  const active=channel
  if(!active||leaving)throw Error('Inicia sesión para continuar.')
+ requestsInFlight++
  try{return await send(active,path,body)}
  catch(e){
   if(e.status===409&&e.message.includes('perfil')&&path!=='family')resetView()
   if(e.status!==401||path==='login'||restoring||leaving)throw e
-  return send(await renew(active),path,body)
- }
+  return await send(await renew(active),path,body)
+ }finally{requestsInFlight--}
 }
 async function signOut(){
  if(leaving)return
@@ -407,7 +409,7 @@ const familyControls=window.SxFamily.init({request,user:()=>session,icon,esc,ins
  }})
 function avatar(p){return window.SxFamily.avatar(p)}
 function profiles(){familyControls.open()}
-window.addEventListener('pageshow',e=>{if(e.persisted&&channel)location.reload()})
+window.addEventListener('pageshow',e=>{if(e.persisted&&channel&&!tvUpdates)location.reload()})
 
 async function load(force=false){
  const data=await request('library')
@@ -469,4 +471,13 @@ document.addEventListener('click',e=>{
 })
 window.addEventListener('scroll',()=>$('header').classList.toggle('scrolled',scrollY>30),{passive:true})
 
+const tvUpdates=window.SxTV?.lounge?window.SxAutoTV?.({
+ profile:()=>session?.profile,
+ ready:()=>{
+  if(leaving||restoring||renewing||requestsInFlight||el('enter').disabled||tvWatch?.active())return false
+  if(!channel)return !remembered&&!el('auth').hidden&&![...$$('#auth input')].some(field=>field.value)
+  return !!session?.profile&&!!remembered&&window.SxDevice?.current()===remembered&&
+   !$('main').hidden&&document.documentElement.classList.contains('sx-tv-home')
+ }
+}):null
 accessReady()
