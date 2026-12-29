@@ -218,6 +218,15 @@ if(window.SxTV.lounge)window.SxRemote=(()=>{
  menu.innerHTML=choices.map(([id,name,path])=>'<button data-tv="'+id+'" aria-label="'+name+'">'+
   '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.85"><path d="'+path+'"/></svg><span>'+name+'</span></button>').join('')
  document.body.append(menu)
+ // La cuenta también aparece en el menú plegado. Cada dibujo necesita sus propios degradados.
+ const account=$('#account'),profileButton=menu.querySelector('[data-tv="#account"]')
+ function syncAvatar(){
+  const face=account.querySelector('[data-avatar]')
+  if(!face||!window.SxFamily||profileButton.firstElementChild.dataset.avatar===face.dataset.avatar)return
+  profileButton.firstElementChild.outerHTML=window.SxFamily.avatar({avatar:Number(face.dataset.avatar)})
+ }
+ new MutationObserver(syncAvatar).observe(account,{childList:true})
+ syncAvatar()
  const logo=$('#brand img').cloneNode()
  logo.id='sx-tv-logo'
  main.prepend(logo)

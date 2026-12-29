@@ -7,54 +7,180 @@
 .sx-pc svg{width:18px;height:18px}
 .sx-pc:hover{color:white;text-decoration:underline}
 footer .sx-pc{margin:0}
-.who-face{display:grid;place-items:center;aspect-ratio:1;border-radius:12%;background:linear-gradient(145deg,#fff2,transparent 53%,#0707192b),var(--face);color:white;box-shadow:inset 0 0 0 1px #ffffff12}
-.who-face svg{width:100%;height:100%;display:block}
-#account .who-face{width:35px;flex:none}
-#house{background:radial-gradient(ellipse at 50% 30%,#1c1d21,#101013 72%);width:min(92vw,930px);max-width:none;max-height:92dvh;margin:auto;padding:0;color:white;border:1px solid #ffffff19;border-radius:16px;box-shadow:0 18px 120px #000b;overscroll-behavior:contain}
-#house::backdrop{background:rgba(3,3,6,.92);backdrop-filter:blur(9px)}
-#house>section{padding:clamp(46px,6vw,80px) clamp(18px,5vw,62px) clamp(32px,4vw,60px);text-align:center}
-#house h2{margin:0 auto clamp(27px,4vw,44px);font-weight:580;letter-spacing:-.042em;font-size:clamp(29px,4.3vw,54px);line-height:1.1}
-#house p{font-size:15px;line-height:1.5;color:#b7b7bf;margin:24px auto 0;max-width:540px}
+/* Las ilustraciones se usan también en la barra superior y en la pantalla de vinculación. */
+.who-face{display:block;aspect-ratio:1;width:100%;border-radius:16%;overflow:hidden;isolation:isolate;flex:none}
+.who-face svg,#account .who-face svg{display:block;width:100%;height:100%}
+#account .who-face{width:37px;border-radius:22%;box-shadow:0 0 0 1px #ffffff1c}
+#account:hover .who-face{outline:2px solid white;outline-offset:2px}
+.person .who-face{width:44px}
+#house{
+ --who-white:#fafafd;--who-text:#c4c4ce;--who-surface:#25252e;--who-press:cubic-bezier(.23,1,.32,1);
+ background:#18181e;width:min(92vw,710px);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:0;
+ color:var(--who-white);border:1px solid #ffffff19;border-radius:22px;box-shadow:0 18px 120px #000b;
+ overscroll-behavior:contain;scrollbar-width:thin
+}
+#house::backdrop{background:#050508e8}
+#house>section{padding:clamp(46px,6vw,72px) clamp(18px,5vw,54px) clamp(32px,4vw,56px);text-align:center}
+#house h2{margin:0 auto clamp(23px,3vw,34px);font-weight:640;letter-spacing:-.04em;font-size:clamp(28px,3vw,42px);line-height:1.1}
+#house p{font-size:15px;line-height:1.5;color:var(--who-text);margin:24px auto 0;max-width:540px}
 #who-code{font-variant-numeric:tabular-nums;font-size:clamp(39px,8vw,94px);letter-spacing:.12em;font-weight:700;margin:24px 0;color:#fff}
 #house .who-error{color:#ff98a3}
 #house .who-error:empty{display:none}
-#house button{font:inherit;cursor:pointer}
-#house .who-close{position:absolute;right:12px;top:12px;border:0;border-radius:50%;background:#ffffff0c;padding:9px;color:#eee;display:flex}
-.who-grid{display:flex;justify-content:center;align-items:start;flex-wrap:wrap;gap:26px clamp(14px,2.4vw,33px)}
-#house .who-person{width:clamp(88px,11vw,139px);display:block;border:0;background:transparent;color:#ceced2;padding:0;position:relative}
-.who-person .who-face{width:100%;transition:transform .2s,outline-color .2s;outline:3px solid transparent}
-.who-person:is(:hover,:focus-visible) .who-face{transform:translateY(-4px);outline-color:#fff}
-.who-person[aria-current=true] .who-face{outline-color:#fff;outline-offset:3px}
-.who-person b{display:block;font-size:clamp(15px,1.4vw,19px);font-weight:540;margin-top:14px;overflow-wrap:anywhere;line-height:1.3}
-.who-person:hover b,.who-person[aria-current=true] b{color:#fff}
-.who-person small{display:block;margin-top:4px;color:#7ae6cd}
-.who-person em{position:absolute;top:24%;left:50%;transform:translateX(-50%);font-style:normal;padding:.5em .9em;border-radius:20px;background:#06060abb;color:#fff}
-.who-plus{--face:#292a30;border:1px dashed #999}
-.who-plus svg{width:46%;height:46%;color:#ccc}
-.who-controls{margin-top:clamp(24px,4.2vw,51px);display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
-#house .who-controls button,#house .who-list button{border:1px solid #ffffff4a;background:none;color:#eee;border-radius:6px;margin:0;padding:11px 18px;font-size:14px}
-#house .who-controls button.primary{background:#e81229;border-color:transparent;font-weight:650}
-#house .who-controls button:hover,#house .who-list button:hover{background:#fff;color:#111}
-#house .who-controls button[hidden]{display:none}
+#house button{font:inherit;cursor:pointer;transition:transform .15s var(--who-press)}
+#house button:active{transform:scale(.97)}
+#house .who-close{position:absolute;right:16px;top:16px;border:0;border-radius:50%;background:#ffffff10;width:44px;height:44px;color:#eee;display:inline-grid;place-items:center}
+#house .who-close svg{width:clamp(22px,2vw,36px);height:auto}
 #house[aria-busy=true] button{opacity:.65}
-#house form{text-align:left;max-width:485px;margin:auto;font-size:15px}
-#house input[name=name]{display:block;box-sizing:border-box;background:#080809;border:1px solid #666;color:white;padding:14px;margin-top:7px;border-radius:7px;font-size:17px;width:100%}
-#house fieldset{border:0;padding:0;margin:18px 0}
-#house legend{margin-bottom:12px}
-.who-options{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
-.who-options label{position:relative;margin:0;cursor:pointer}
-.who-options input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#house:is([data-view=profiles],[data-view=editor]){
+ width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;
+ background:radial-gradient(ellipse 68% 78% at 50% 38%,#1d1e2b 0%,#12131c 45%,transparent 89%),
+  radial-gradient(ellipse 46% 68% at -12% 4%,#41121f80,transparent),#090a0f
+}
+#house:is([data-view=profiles],[data-view=editor])>section{
+ display:flex;min-height:100%;flex-direction:column;align-items:center;
+ padding:clamp(22px,4.8vh,64px) 4.8vw clamp(22px,4vh,56px)
+}
+.who-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:20px}
+.who-logo{width:clamp(120px,11vw,232px);height:auto}
+#house .who-top .who-close{position:static;width:clamp(44px,3.35vw,64px);height:clamp(44px,3.35vw,64px)}
+.who-center{width:100%;margin-block:auto;padding-block:clamp(34px,6vh,88px)}
+#house[data-view=profiles] h2{
+ font-size:clamp(38px,4.3vw,86px);margin:0 0 clamp(35px,6.8vh,84px);
+ letter-spacing:-.042em;font-weight:650;text-wrap:balance
+}
+.who-grid{
+ --tile:min(12.3vw,23vh,240px);--space:min(2.7vw,5vh,54px);
+ display:flex;align-items:flex-start;justify-content:center;flex-wrap:wrap;
+ gap:28px var(--space);width:100%;margin:auto
+}
+.who-grid[data-count="6"]{--tile:min(12vw,23vh,240px)}
+#house .who-person{display:block;flex:none;width:var(--tile);position:relative;padding:0;outline:none;box-shadow:none;border:none;background:none;color:var(--who-text);scroll-margin:4vh}
+.who-portrait{display:block;position:relative;aspect-ratio:1;border-radius:16%;box-shadow:0 10px 26px #03040c45}
+.who-portrait::after{
+ content:"";position:absolute;inset:-4.5%;border-radius:19%;border:clamp(3px,.26vw,6px) solid #fff;opacity:0;pointer-events:none
+}
+.who-badge{
+ display:grid;place-items:center;position:absolute;right:-4%;bottom:-4%;width:23%;aspect-ratio:1;
+ color:#10121b;background:white;border-radius:50%;box-shadow:0 0 0 3px #12131c,0 2px 8px #0008;z-index:1;pointer-events:none
+}
+.who-badge svg{width:62%;height:62%;stroke-width:2.9}
+.who-person b{display:block;margin-top:clamp(12px,1.5vw,28px);font-size:clamp(16px,1.52vw,30px);letter-spacing:-.016em;font-weight:560;overflow-wrap:anywhere;line-height:1.24;text-wrap:balance}
+.who-person small{display:inline-flex;align-items:center;gap:.4em;font-weight:600;font-size:clamp(12px,1vw,21px);color:#67e7c4;margin-top:.3em}
+#house .who-person[aria-current=true],#house .who-person:focus{color:white}
+#house .who-person:focus-visible .who-portrait::after,.sx-lounge #house .who-person:focus .who-portrait::after{opacity:1}
+.who-plus{display:grid;place-items:center;background:#ffffff09;color:#bfc0ce;border:2px dashed #757682}
+.who-plus svg{width:38%;height:38%;stroke-width:1.45}
+#house .who-person:focus-visible .who-plus{background:#353642;color:#fff;border-color:transparent}
+#house #who-edit{
+ display:inline-flex;align-items:center;gap:.68em;padding:.78em 1.5em;margin-top:clamp(32px,6vh,76px);
+ border-radius:.65em;border:1px solid #ffffff38;color:#f4f4fa;background:#ffffff0b;
+ font-size:clamp(15px,1.19vw,24px);font-weight:590;min-height:46px
+}
+#house #who-edit[aria-pressed=true]{background:#fafafd;color:#101116}
+.who-utils{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px clamp(8px,2vw,44px)}
+#house .who-utils button{
+ font-size:clamp(14px,1.12vw,22px);font-weight:520;gap:.62em;min-height:44px;
+ padding:.68em .86em;color:#b6b7c4;border-radius:.55em;white-space:nowrap
+}
+#house :is(.who-utils,#who-edit) svg{width:1.28em;height:1.28em;color:inherit}
+#house :is(.who-utils button,#who-edit,.who-close):focus-visible,
+.sx-lounge #house :is(.who-utils button,#who-edit,.who-close):focus{background:#fafafd;color:#11121a;outline:0;box-shadow:none}
+
+/* Edición con una vista previa del personaje elegido. */
+#house[data-view=editor] .who-center{padding-block:clamp(18px,3.5vh,46px)}
+#house[data-view=editor] h2{font-size:clamp(33px,3.45vw,68px);margin-bottom:clamp(28px,5vh,60px)}
+#who-form{
+ --opt:min(6.25vw,10.9vh,118px);--space:min(1.32vw,2.35vh,24px);
+ display:grid;text-align:left;align-items:center;grid-template-columns:min(16.5vw,28vh,308px) auto;
+ margin:auto;width:max-content;max-width:100%;column-gap:clamp(34px,5vw,82px);
+ font-size:clamp(15px,1.2vw,22px);line-height:1.35
+}
+.who-preview{grid-area:1/1/span 2;align-self:center;text-align:center}
+.who-preview .who-face{box-shadow:0 14px 46px #0005}
+.who-preview b{display:block;font-size:1.1em;font-weight:590;margin-top:.7em;letter-spacing:-.02em;color:#eeeef3}
+#who-form>:where(:not(.who-preview)){grid-column:2;min-width:0}
+#who-form .who-name,#who-form legend{font-weight:590;color:#e7e7ef}
+#house input[name=name]{display:block;box-sizing:border-box;background:#ffffff0a;border:1px solid #ffffff42;color:white;padding:.65em .9em;margin-top:.48em;border-radius:.5em;font-size:1.11em;min-height:44px;width:100%}
+#house input[name=name]:focus{outline:2px solid white;outline-offset:1px;background:#14151d}
+#house fieldset{border:0;padding:0;margin:1.35em 0 .4em}
+#house legend{margin-bottom:.8em;padding:0}
+.who-options{display:grid;grid-template-columns:repeat(4,var(--opt));gap:var(--space);width:100%;justify-content:space-between}
+.who-options label{display:block;position:relative;margin:0;cursor:pointer;border-radius:16%}
+.who-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:2}
+.who-options .who-badge{display:none;width:31%;bottom:-5%;right:-5%;box-shadow:0 0 0 2px #15151e}
+.who-options input:checked~.who-badge{display:grid}
 .who-options input:checked+.who-face{outline:2px solid #fff;outline-offset:2px}
-.who-options input:focus-visible+.who-face{outline:3px solid #ff3041}
-#house label.who-kids{display:flex;gap:10px;align-items:center}
-#house .who-kids input{width:20px;height:20px;accent-color:#e81229}
-#house .who-kids+p{margin-top:8px;font-size:14px}
+.who-options input:focus-visible+.who-face,.sx-lounge .who-options input:focus+.who-face{outline:3px solid white;outline-offset:4px;box-shadow:0 0 0 5px #da1738}
+#house label.who-kids{display:flex;gap:.6em;align-items:center;margin-top:1em;cursor:pointer;font-weight:590}
+#house .who-kids input{width:1.25em;height:1.25em;accent-color:#e81229;margin:0}
+#house .who-kids+p{margin:.4em 0 0;font-size:.89em;max-width:calc(var(--opt) * 4 + var(--space) * 3);line-height:1.32}
+.who-controls{margin-top:clamp(26px,4.2vw,51px);display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+#house .who-controls button,#house .who-list button{border:1px solid #ffffff40;background:#ffffff08;color:#eee;border-radius:.55em;margin:0;padding:.78em 1.2em;font-size:15px;min-height:44px}
+#house #who-form .who-controls{margin-top:1.55em;display:grid;grid-template-columns:1.5fr 1fr}
+#house #who-form .who-controls button{font-size:1em;font-weight:620;padding:.78em .45em}
+#house #who-form button.primary{color:#11121a;background:#fff;border-color:transparent}
+#house #who-form button:focus-visible,.sx-lounge #house #who-form button:focus{outline:3px solid white;outline-offset:4px;box-shadow:none}
+#house .who-controls button[hidden]{display:none}
 .who-list{max-width:560px;margin:20px auto}
 .who-list>div{display:flex;align-items:center;gap:12px;text-align:left;justify-content:space-between;padding:16px 0;border-bottom:1px solid #fff2}
+.who-list>div>div{min-width:0;overflow-wrap:anywhere}
 .who-list small{color:#bebec5;display:block;margin-top:6px}
 .who-list span{font-size:13px;color:#97edcc}
-@media(max-width:600px){.who-options{grid-template-columns:repeat(4,1fr);gap:15px}#account .who-face{width:29px}#house .who-controls button,#house .who-list button{padding:10px;font-size:13px}.who-controls{gap:8px}#house .who-person{width:clamp(88px,26vw,111px)}.who-grid{gap:21px}.who-list>div{flex-wrap:wrap}#house p{font-size:14px}}
-@media(prefers-reduced-motion:reduce){#sx-opening{display:none}.who-person .who-face{transition:none}}
+@media(hover:hover) and (pointer:fine){
+ #house .who-person:hover{color:white}
+ .who-person:hover .who-portrait{transform:translateY(-3px)}
+ .who-person:hover .who-portrait::after{opacity:1}
+ .who-person:hover .who-plus{background:#353642;color:white;border-color:transparent}
+ #house :is(.who-utils button,#who-edit,.who-close,.who-controls button,.who-list button):hover{background:#fff;color:#111}
+ #house #who-form button.primary:hover{background:#e7e7ee}
+ .who-options label:hover .who-face{outline:2px solid #fff;outline-offset:2px}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ html:not(.sx-lounge) .who-person:not(:focus-visible) .who-portrait{transition:transform .17s var(--who-press)}
+ html:not(.sx-lounge) .who-person:not(:focus-visible) .who-portrait::after{transition:opacity .13s ease}
+}
+@media(prefers-reduced-motion:reduce){
+ #sx-opening{display:none}
+ #house button{transition:none!important;transform:none!important}
+ .who-person:hover .who-portrait{transform:none}
+}
+.sx-lounge #house button{transition:none}
+@media(max-width:760px) and (orientation:portrait){
+ #account .who-face{width:32px}
+ #house:is([data-view=profiles],[data-view=editor])>section{padding:24px 6vw 22px}
+ .who-logo{width:112px}
+ #house[data-view=profiles] h2{font-size:clamp(27px,7.75vw,42px);margin-bottom:clamp(28px,5vh,43px)}
+ .who-center{padding-block:30px}
+ .who-grid{--tile:min(30.8vw,142px);gap:24px min(8vw,44px);max-width:370px}
+ .who-grid[data-count="6"],.who-grid[data-count="5"]{--tile:min(24.2vw,140px);gap:22px 5vw;max-width:550px}
+ .who-person b{font-size:clamp(15px,4.3vw,19px);margin-top:11px}
+ .who-badge{box-shadow:0 0 0 2px #12131c}
+ #house #who-edit{margin-top:28px;font-size:15px;padding:.75em 1.4em}
+ .who-utils{display:grid;grid-template-columns:1fr 1fr;width:min(100%,400px);gap:3px 6px}
+ #house .who-utils button{font-size:clamp(12px,3.65vw,15px);justify-content:center;padding:.65em .18em;gap:.48em}
+ .who-utils .install[hidden]:nth-child(3)+#who-out,.who-utils .install:not([hidden]):nth-child(2)+#who-out{grid-column:1/-1;justify-self:center}
+ #house .who-utils button svg{width:1.23em;height:1.23em}
+ #house[data-view=editor] h2{font-size:clamp(28px,8.4vw,38px)}
+ #who-form{--opt:min(18.5vw,89px);--space:3.4vw;width:min(100%,418px);grid-template-columns:24% 1fr;column-gap:5vw;font-size:16px}
+ .who-preview{grid-area:1/1}
+ .who-preview b{font-size:.79em;overflow-wrap:anywhere}
+ #who-form fieldset,#who-form label.who-kids,#who-form .who-kids+p,#house #who-form .who-controls{grid-column:1/-1}
+ #house input[name=name]{font-size:16px}
+ #house .who-kids+p{font-size:14px;max-width:none}
+ .who-list>div{flex-wrap:wrap}
+ #house p{font-size:14px}
+}
+@media(max-height:580px) and (orientation:landscape){
+ #house:is([data-view=profiles],[data-view=editor])>section{padding-block:3vh}
+ .who-center{padding-block:4vh}
+ .who-logo{width:17vh}
+ #house[data-view=profiles] h2{font-size:7.4vh;margin-bottom:5vh}
+ #house #who-edit{margin-top:4vh;min-height:36px}
+ #house .who-utils button{font-size:clamp(12px,1.48vw,16px);padding:.48em;min-height:35px}
+ #house[data-view=editor] h2{font-size:6vh;margin-bottom:4vh}
+ #who-form{font-size:clamp(13px,1.57vw,16px);--opt:max(44px,10vh);--space:1.6vw}
+ #house #who-form .who-controls{margin-top:1em}
+}
 
 /* Código de vinculación visible desde el sofá. */
 #house .who-controls #who-receive{gap:9px;border-color:#e04555;color:#fff;background:#a80f26;font-weight:650}

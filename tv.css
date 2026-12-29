@@ -45,6 +45,8 @@
 #sx-remote-nav svg{width:1.93vw;height:1.93vw;flex:none}
 #sx-remote-nav span{display:none;white-space:nowrap}
 #sx-remote-nav.expanded span{display:inline}
+#sx-remote-nav button .who-face{display:block;width:2.55vw;height:2.55vw;margin-inline:-.31vw;border-radius:22%;box-shadow:0 0 0 1px #fff3}
+#sx-remote-nav button .who-face svg{width:100%;height:100%}
 #sx-remote-nav.expanded button{width:21.7vw}
 #sx-remote-nav button:focus{outline:none;box-shadow:none;background:#fff;color:#101115}
 
